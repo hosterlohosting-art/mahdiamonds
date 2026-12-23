@@ -28,11 +28,14 @@ const columns = [
   {
     title: "Primary Collections",
     links: [
-      ["Engagement Rings", "/engagement-rings"],
-      ["Wedding Rings", "/wedding-rings"],
-      ["Certified Diamonds", "/diamonds/search"],
-      ["Fine Jewellery", "/jewellery"],
-      ["MAH Signatures", "/jewellery/signatures"],
+      ["Engagement Rings (ER)", "/engagement-rings"],
+      ["Eternity Rings (ETR)", "/wedding-rings?category=eternity"],
+      ["Wedding Bands (WB)", "/wedding-rings"],
+      ["Necklaces (NK)", "/jewellery?style=necklace"],
+      ["Earrings (ERG)", "/jewellery?style=earring"],
+      ["Pendants (PD)", "/jewellery?style=pendant"],
+      ["Bracelets (BR)", "/jewellery?style=bracelet"],
+      ["Gemstone Jewellery (GJ)", "/jewellery?style=gemstone"],
     ],
   },
   {

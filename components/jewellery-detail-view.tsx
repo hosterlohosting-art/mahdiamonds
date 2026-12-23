@@ -24,7 +24,8 @@ import {
   X,
 } from "lucide-react";
 import { toast } from "sonner";
-import { money, products, type Product } from "@/lib/demo-data";
+import { money, products, resolveProductSku, type Product } from "@/lib/demo-data";
+import { getMetalSwatch } from "@/lib/metal-swatches";
 import { useDemoStore } from "@/components/demo-store-provider";
 import { RingSizeGuideModal } from "@/components/ring-size-guide-modal";
 
@@ -366,12 +367,12 @@ export function JewelleryDetailView({ product }: JewelleryDetailViewProps) {
         {/* RIGHT: BUYBOX & CONFIGURATION FORM */}
         <aside className="j-buybox-column">
           <div className="j-buybox-content">
-            <p className="j-eyebrow">JEWELLERY</p>
+            <p className="j-eyebrow">JEWELLERY · SKU {resolveProductSku(product)}</p>
             <h1 id="product-title-12b" className="j-product-title">
               {product.name}
             </h1>
             <p className="j-price-tag">
-              Price from MAH catalogue · <strong>{money(calculatedPrice)}</strong>
+              <strong>{money(calculatedPrice)}</strong> <span>incl. VAT &amp; insured UK delivery</span>
             </p>
             <p className="j-short-desc">
               {product.description ||
@@ -386,6 +387,19 @@ export function JewelleryDetailView({ product }: JewelleryDetailViewProps) {
                 <div className="j-form-field">
                   <label htmlFor="pref-metal" className="j-field-label">
                     Metal
+                    <span
+                      aria-hidden="true"
+                      style={{
+                        display: "inline-block",
+                        width: 11,
+                        height: 11,
+                        borderRadius: "50%",
+                        background: getMetalSwatch(selectedMetal).gradient,
+                        border: "1px solid rgba(12,27,84,0.22)",
+                        marginLeft: 8,
+                        verticalAlign: "middle",
+                      }}
+                    />
                   </label>
                   <div className="j-select-wrap">
                     <select
@@ -757,7 +771,7 @@ export function JewelleryDetailView({ product }: JewelleryDetailViewProps) {
 
                   <div className="j-related-info">
                     <h3 className="j-related-name">{item.name.toUpperCase()}</h3>
-                    <p className="j-related-price">Price from MAH catalogue</p>
+                    <p className="j-related-price">From <strong>{money(item.price)}</strong></p>
                   </div>
                 </Link>
               </article>

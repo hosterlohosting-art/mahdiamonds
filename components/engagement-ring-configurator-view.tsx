@@ -51,14 +51,17 @@ const BAND_STYLES = [
 ];
 
 const METALS_LIST = [
-  { label: "Platinum", code: "Platinum", color: "#E5E7EB", border: "#CBD5E1" },
-  { label: "18k White Gold", code: "18k White Gold", color: "#F1F5F9", border: "#E2E8F0" },
-  { label: "18k Yellow Gold", code: "18k Yellow Gold", color: "#FDE047", border: "#EAB308" },
-  { label: "18k Rose Gold", code: "18k Rose Gold", color: "#FBCFE8", border: "#F472B6" },
+  { label: "Platinum 950", code: "Platinum", color: "linear-gradient(135deg, #F5F7F9 0%, #D9DDE0 48%, #B4BAC0 100%)", border: "#B4BAC0" },
+  { label: "18k White Gold", code: "18k White Gold", color: "linear-gradient(135deg, #FFFFFF 0%, #E3E6E8 50%, #C2C7CC 100%)", border: "#C2C7CC" },
+  { label: "18k Yellow Gold", code: "18k Yellow Gold", color: "linear-gradient(135deg, #F2D675 0%, #D4AF37 52%, #A9861E 100%)", border: "#D4AF37" },
+  { label: "18k Rose Gold", code: "18k Rose Gold", color: "linear-gradient(135deg, #F3C7AD 0%, #DFAA8D 52%, #B87D60 100%)", border: "#DFAA8D" },
 ];
 
 const UK_RING_SIZES = [
-  "G", "H", "I", "J", "K", "L", "L 1/2", "M", "N", "O", "P", "Q", "R", "S", "T", "U", "V", "Not Sure (Complimentary Sizer)"
+  "D", "D½", "E", "E½", "F", "F½", "G", "G½", "H", "H½", "I", "I½", "J", "J½", "K", "K½",
+  "L", "L½", "M", "M½", "N", "N½", "O", "O½", "P", "P½", "Q", "Q½", "R", "R½",
+  "S", "S½", "T", "T½", "U", "U½", "V", "V½", "W", "W½", "X", "X½", "Y", "Y½", "Z",
+  "Not Sure (Complimentary Sizer)",
 ];
 
 const SHAPE_CONFIG_LIST = [
@@ -71,6 +74,7 @@ const SHAPE_CONFIG_LIST = [
   { id: "Marquise", label: "Marquise", icon: "/images/shapes/marquise.png" },
   { id: "Radiant", label: "Radiant", icon: "/images/shapes/radiant.png" },
   { id: "Asscher", label: "Asscher", icon: "/images/shapes/asscher.png" },
+  { id: "Heart", label: "Heart", icon: "/images/shapes/heart.png" },
 ];
 
 export function EngagementRingConfiguratorView({ page, query }: EngagementRingConfiguratorViewProps) {
@@ -504,7 +508,7 @@ export function EngagementRingConfiguratorView({ page, query }: EngagementRingCo
                           >
                             <span
                               className="er-metal-large-dot"
-                              style={{ backgroundColor: m.color, borderColor: m.border }}
+                              style={{ background: m.color, borderColor: m.border }}
                             />
                             <span className="er-metal-opt-name">{m.label}</span>
                           </button>

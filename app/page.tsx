@@ -61,6 +61,8 @@ const homeShapes = [
   { name: "Marquise", tagline: "French Royal Silhouette", icon: "/images/shapes/marquise.png" },
   { name: "Princess", tagline: "Crisp Square Symmetry", icon: "/images/shapes/princess.png" },
   { name: "Radiant", tagline: "Truncated Scintillation", icon: "/images/shapes/radiant.png" },
+  { name: "Asscher", tagline: "Art Deco Octagonal Cut", icon: "/images/shapes/asscher.png" },
+  { name: "Heart", tagline: "Romantic Brilliant Cut", icon: "/images/shapes/heart.png" },
 ];
 
 const services = [
@@ -263,7 +265,7 @@ export default function Home() {
             <h2 id="edit-heading">The MAH Edit</h2>
           </div>
           <p>
-            A sample edit of our signature settings and certified stones, ready to be configured.
+            A curated edit of our signature settings and certified stones, handcrafted to order in London.
           </p>
         </div>
         <div className="shell lux-product-rail">
