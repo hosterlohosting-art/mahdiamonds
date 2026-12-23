@@ -3,9 +3,11 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Archive, BarChart3, Bell, BookOpen, CalendarDays, ChevronDown, CircleDollarSign, Diamond, ExternalLink, FileText, Gem, Inbox, LayoutDashboard, Package, Pencil, Plus, Search, Settings, ShoppingBag, Sparkles, Trash2, Users } from "lucide-react";
+import { Archive, BarChart3, Bell, BookOpen, Calculator, CalendarDays, ChevronDown, CircleDollarSign, Diamond, Download, ExternalLink, FileText, Gem, Inbox, LayoutDashboard, Package, Pencil, Plus, Search, Settings, ShoppingBag, Sparkles, Trash2, Users } from "lucide-react";
 import { toast } from "sonner";
-import { products as storefrontProducts, diamonds as storefrontDiamonds, money, type Product } from "@/lib/demo-data";
+import { products as storefrontProducts, diamonds as storefrontDiamonds, money, resolveProductSku, exportMasterCatalogCsv, type Product } from "@/lib/demo-data";
+import { AdminPricingCalculator } from "./admin-pricing-calculator";
+import { CATALOG_CATEGORIES, METAL_SWATCHES, STONE_SHAPES, buildSmartSku, type CatalogCategoryCode, type MetalCode, type StoneShapeCode } from "@/lib/metal-swatches";
 import { Sidebar, SidebarContent, SidebarFooter, SidebarGroup, SidebarGroupContent, SidebarGroupLabel, SidebarHeader, SidebarInset, SidebarMenu, SidebarMenuButton, SidebarMenuItem, SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -20,7 +22,13 @@ type Article = { id: string; title: string; category: string; status: "Published
 type AdminState = { products: AdminProduct[]; orders: Order[]; enquiries: Enquiry[]; appointments: Appointment[]; articles: Article[]; settings: { storeOpen: boolean; appointmentsOpen: boolean; currency: string; lowStock: number; announcement: string } };
 
 const seedState: AdminState = {
-  products: storefrontProducts.map((product, index) => ({ ...product, sku: product.id, stock: [4, 2, 7, 1, 8, 3, 6, 5, 9, 2][index] || 3, status: index === 3 ? "Draft" : "Active", featured: Boolean(product.badge) })),
+  products: storefrontProducts.map((product, index) => ({
+    ...product,
+    sku: resolveProductSku(product, index),
+    stock: product.stockQty ?? ([4, 2, 7, 1, 8, 3, 6, 5, 9, 2][index % 10] || 3),
+    status: index === 3 ? "Draft" : "Active",
+    featured: Boolean(product.badge),
+  })),
   orders: [
     { id: "MAH-1048", customer: "Amelia Hart", email: "amelia@example.com", total: 8650, date: "11 Sep 2026", status: "New", items: 1 },
     { id: "MAH-1047", customer: "Theo James", email: "theo@example.com", total: 2630, date: "10 Sep 2026", status: "Preparing", items: 2 },
@@ -47,7 +55,8 @@ const seedState: AdminState = {
 
 const nav = [
   { id: "overview", label: "Overview", icon: LayoutDashboard },
-  { id: "products", label: "Products", icon: Gem },
+  { id: "products", label: "Products & SKUs", icon: Gem },
+  { id: "pricing", label: "Pricing Recipe", icon: Calculator },
   { id: "diamonds", label: "Diamonds", icon: Diamond },
   { id: "orders", label: "Orders", icon: ShoppingBag, count: 1 },
   { id: "clients", label: "Clients", icon: Users },
@@ -84,11 +93,137 @@ function OrdersTable({ orders, onStatus }: { orders: Order[]; onStatus?: (id: st
 }
 
 function ProductsView({ state, setState }: { state: AdminState; setState: React.Dispatch<React.SetStateAction<AdminState>> }) {
-  const [search, setSearch] = useState(""); const [editing, setEditing] = useState<AdminProduct | null>(null); const [deleting, setDeleting] = useState<AdminProduct | null>(null);
-  const filtered = state.products.filter((p) => `${p.name} ${p.sku} ${p.category}`.toLowerCase().includes(search.toLowerCase()));
-  const save = (product: AdminProduct) => { setState((current) => ({ ...current, products: current.products.some((p) => p.id === product.id) ? current.products.map((p) => p.id === product.id ? product : p) : [product, ...current.products] })); setEditing(null); toast.success("Sample catalogue updated"); };
-  const create = () => setEditing({ id: `MAH-${Date.now().toString().slice(-5)}`, sku: `MAH-${Date.now().toString().slice(-5)}`, name: "New sample piece", category: "jewellery", style: "Ring", metal: "18k Yellow Gold", price: 1200, description: "Add the approved product description.", image: "/images/mah-hero-concept.png", stock: 1, status: "Draft", featured: false });
-  return <><div className="admin-toolbar"><label className="admin-search"><Search /><input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search products or SKU" /></label><button className="admin-primary" onClick={create}><Plus />Add product</button></div><section className="admin-card"><Table className="admin-table"><TableHeader><TableRow><TableHead>Piece</TableHead><TableHead>Category</TableHead><TableHead>Sample price</TableHead><TableHead>Stock</TableHead><TableHead>Status</TableHead><TableHead>Featured</TableHead><TableHead>Actions</TableHead></TableRow></TableHeader><TableBody>{filtered.map((product) => <TableRow key={product.id}><TableCell><span className="admin-person"><strong>{product.name}</strong><small>{product.sku} · {product.metal}</small></span></TableCell><TableCell className="admin-capitalize">{product.category}</TableCell><TableCell>{money(product.price)}</TableCell><TableCell><span className={product.stock <= state.settings.lowStock ? "stock-low" : ""}>{product.stock}</span></TableCell><TableCell><StatusBadge value={product.status} /></TableCell><TableCell><Switch checked={product.featured} onCheckedChange={(featured) => setState((current) => ({ ...current, products: current.products.map((p) => p.id === product.id ? { ...p, featured } : p) }))} /></TableCell><TableCell><div className="row-actions"><button onClick={() => setEditing(product)} aria-label={`Edit ${product.name}`}><Pencil /></button><button onClick={() => setDeleting(product)} aria-label={`Archive ${product.name}`}><Trash2 /></button></div></TableCell></TableRow>)}</TableBody></Table></section><ProductDialog product={editing} onClose={() => setEditing(null)} onSave={save} /><AlertDialog open={Boolean(deleting)} onOpenChange={(open) => !open && setDeleting(null)}><AlertDialogContent className="admin-dialog"><AlertDialogHeader><AlertDialogTitle>Archive this sample product?</AlertDialogTitle><AlertDialogDescription>It will be removed from the current admin catalogue. This demonstration change can be reset from Settings.</AlertDialogDescription></AlertDialogHeader><AlertDialogFooter><AlertDialogCancel>Cancel</AlertDialogCancel><AlertDialogAction onClick={() => { if (deleting) setState((current) => ({ ...current, products: current.products.filter((p) => p.id !== deleting.id) })); setDeleting(null); toast.success("Sample product archived"); }}>Archive</AlertDialogAction></AlertDialogFooter></AlertDialogContent></AlertDialog></>;
+  const [search, setSearch] = useState("");
+  const [categoryFilter, setCategoryFilter] = useState<string>("ALL");
+  const [editing, setEditing] = useState<AdminProduct | null>(null);
+  const [deleting, setDeleting] = useState<AdminProduct | null>(null);
+
+  const filtered = state.products.filter((p) => {
+    const matchesSearch = `${p.name} ${p.sku} ${p.category} ${p.style}`.toLowerCase().includes(search.toLowerCase());
+    if (!matchesSearch) return false;
+    if (categoryFilter === "ALL") return true;
+    return p.sku.startsWith(`${categoryFilter}-`) || p.categoryCode === categoryFilter;
+  });
+
+  const save = (product: AdminProduct) => {
+    setState((current) => ({
+      ...current,
+      products: current.products.some((p) => p.id === product.id)
+        ? current.products.map((p) => (p.id === product.id ? product : p))
+        : [product, ...current.products],
+    }));
+    setEditing(null);
+    toast.success("Master catalogue updated");
+  };
+
+  const create = () => {
+    const nextSeq = state.products.length + 1;
+    const sku = buildSmartSku({
+      categoryCode: "ER",
+      subCategory: "SOL",
+      metalCode: "PT",
+      stoneShapeCode: "RD",
+      caratWeight: 1.0,
+      sequence: nextSeq,
+    });
+    setEditing({
+      id: `MAH-${Date.now().toString().slice(-5)}`,
+      sku,
+      categoryCode: "ER",
+      name: "New sample piece",
+      category: "engagement",
+      style: "Solitaire",
+      metal: "Platinum 950",
+      metalCode: "PT",
+      price: 1950,
+      description: "Add the approved product description.",
+      image: "/images/mah-hero-concept.png",
+      stock: 5,
+      status: "Draft",
+      featured: false,
+    });
+  };
+
+  const handleExportMasterCsv = () => {
+    const csv = exportMasterCatalogCsv(state.products);
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "MAH_Jewellery_Master_Catalog.csv";
+    link.click();
+    URL.revokeObjectURL(url);
+    toast.success("Exported 29-column Master Catalog (CSV).");
+  };
+
+  return (
+    <>
+      <div className="admin-toolbar" style={{ flexWrap: "wrap", gap: 12 }}>
+        <label className="admin-search">
+          <Search />
+          <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search products or Smart SKU" />
+        </label>
+        <div className="admin-segment" style={{ flexWrap: "wrap" }}>
+          <button className={categoryFilter === "ALL" ? "active" : ""} onClick={() => setCategoryFilter("ALL")}>All ({state.products.length})</button>
+          {CATALOG_CATEGORIES.map((c) => (
+            <button key={c.code} className={categoryFilter === c.code ? "active" : ""} onClick={() => setCategoryFilter(c.code)} title={c.plural}>
+              {c.code}
+            </button>
+          ))}
+        </div>
+        <div style={{ display: "flex", gap: 8 }}>
+          <button className="admin-secondary" onClick={handleExportMasterCsv}><Download size={14} />Export Excel CSV</button>
+          <button className="admin-primary" onClick={create}><Plus />Add product</button>
+        </div>
+      </div>
+      <section className="admin-card">
+        <Table className="admin-table">
+          <TableHeader>
+            <TableRow>
+              <TableHead>Piece &amp; Smart SKU</TableHead>
+              <TableHead>Category</TableHead>
+              <TableHead>Retail Price</TableHead>
+              <TableHead>Stock</TableHead>
+              <TableHead>Status</TableHead>
+              <TableHead>Featured</TableHead>
+              <TableHead>Actions</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {filtered.map((product) => (
+              <TableRow key={product.id}>
+                <TableCell>
+                  <span className="admin-person">
+                    <strong>{product.name}</strong>
+                    <small>{product.sku} · {product.metal}</small>
+                  </span>
+                </TableCell>
+                <TableCell className="admin-capitalize">{product.categoryCode || product.category} · {product.style}</TableCell>
+                <TableCell>{money(product.price)}</TableCell>
+                <TableCell><span className={product.stock <= state.settings.lowStock ? "stock-low" : ""}>{product.stock}</span></TableCell>
+                <TableCell><StatusBadge value={product.status} /></TableCell>
+                <TableCell><Switch checked={product.featured} onCheckedChange={(featured) => setState((current) => ({ ...current, products: current.products.map((p) => (p.id === product.id ? { ...p, featured } : p)) }))} /></TableCell>
+                <TableCell><div className="row-actions"><button onClick={() => setEditing(product)} aria-label={`Edit ${product.name}`}><Pencil /></button><button onClick={() => setDeleting(product)} aria-label={`Archive ${product.name}`}><Trash2 /></button></div></TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      </section>
+      <ProductDialog product={editing} onClose={() => setEditing(null)} onSave={save} />
+      <AlertDialog open={Boolean(deleting)} onOpenChange={(open) => !open && setDeleting(null)}>
+        <AlertDialogContent className="admin-dialog">
+          <AlertDialogHeader>
+            <AlertDialogTitle>Archive this product?</AlertDialogTitle>
+            <AlertDialogDescription>It will be removed from the current admin catalogue. This change can be reset from Settings.</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction onClick={() => { if (deleting) setState((current) => ({ ...current, products: current.products.filter((p) => p.id !== deleting.id) })); setDeleting(null); toast.success("Product archived"); }}>Archive</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </>
+  );
 }
 
 function ProductDialog({ product, onClose, onSave }: { product: AdminProduct | null; onClose: () => void; onSave: (product: AdminProduct) => void }) {
@@ -98,7 +233,80 @@ function ProductDialog({ product, onClose, onSave }: { product: AdminProduct | n
 
 function ProductDialogForm({ product, onClose, onSave }: { product: AdminProduct; onClose: () => void; onSave: (product: AdminProduct) => void }) {
   const [draft, setDraft] = useState<AdminProduct>(product);
-  return <Dialog open={Boolean(product)} onOpenChange={(open) => !open && onClose()}><DialogContent className="admin-dialog product-editor"><DialogHeader><DialogTitle>{statefulName(product) ? "Edit product" : "Add product"}</DialogTitle><DialogDescription>Manage the sample storefront record. Product media uploads will connect to managed object storage.</DialogDescription></DialogHeader><div className="admin-form"><label className="wide">Product name<input value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} /></label><label>SKU<input value={draft.sku} onChange={(e) => setDraft({ ...draft, sku: e.target.value })} /></label><label>Category<select value={draft.category} onChange={(e) => setDraft({ ...draft, category: e.target.value as Product["category"] })}><option value="engagement">Engagement</option><option value="wedding">Wedding</option><option value="jewellery">Jewellery</option></select></label><label>Metal<input value={draft.metal} onChange={(e) => setDraft({ ...draft, metal: e.target.value })} /></label><label>Style<input value={draft.style} onChange={(e) => setDraft({ ...draft, style: e.target.value })} /></label><label>Sample price<input type="number" value={draft.price} onChange={(e) => setDraft({ ...draft, price: Number(e.target.value) })} /></label><label>Stock<input type="number" value={draft.stock} onChange={(e) => setDraft({ ...draft, stock: Number(e.target.value) })} /></label><label>Status<select value={draft.status} onChange={(e) => setDraft({ ...draft, status: e.target.value as AdminProduct["status"] })}><option>Active</option><option>Draft</option><option>Archived</option></select></label><label className="wide">Description<textarea value={draft.description} onChange={(e) => setDraft({ ...draft, description: e.target.value })} /></label></div><DialogFooter><button className="admin-secondary" onClick={onClose}>Cancel</button><button className="admin-primary" onClick={() => onSave(draft)}>Save product</button></DialogFooter></DialogContent></Dialog>;
+  const regenerateSku = (catCode: CatalogCategoryCode, metalCode: MetalCode, shapeCode: StoneShapeCode) => {
+    const newSku = buildSmartSku({
+      categoryCode: catCode,
+      subCategory: draft.style || "STD",
+      metalCode,
+      stoneShapeCode: shapeCode,
+      caratWeight: draft.centerStoneCarat ?? 1.0,
+      sequence: Math.floor(Math.random() * 900) + 100,
+    });
+    const catDef = CATALOG_CATEGORIES.find((c) => c.code === catCode);
+    const metalDef = METAL_SWATCHES.find((m) => m.code === metalCode);
+    setDraft({
+      ...draft,
+      sku: newSku,
+      categoryCode: catCode,
+      category: catDef?.routeCategory || draft.category,
+      metalCode,
+      metal: metalDef?.name || draft.metal,
+      stoneShapeCode: shapeCode,
+    });
+  };
+  return (
+    <Dialog open={Boolean(product)} onOpenChange={(open) => !open && onClose()}>
+      <DialogContent className="admin-dialog product-editor">
+        <DialogHeader>
+          <DialogTitle>{statefulName(product) ? "Edit product" : "Add product"}</DialogTitle>
+          <DialogDescription>Smart SKU format: [Category]-[SubCategory]-[Metal]-[StoneShape]-[Carat]-[Seq].</DialogDescription>
+        </DialogHeader>
+        <div className="admin-form">
+          <label className="wide">Product name<input value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} /></label>
+          <label>Smart SKU<input value={draft.sku} onChange={(e) => setDraft({ ...draft, sku: e.target.value })} /></label>
+          <label>Category Code (8 Categories)
+            <select
+              value={draft.categoryCode || "ER"}
+              onChange={(e) => regenerateSku(e.target.value as CatalogCategoryCode, draft.metalCode || "PT", draft.stoneShapeCode || "RD")}
+            >
+              {CATALOG_CATEGORIES.map((c) => (
+                <option key={c.code} value={c.code}>{c.code} — {c.name}</option>
+              ))}
+            </select>
+          </label>
+          <label>Metal Code
+            <select
+              value={draft.metalCode || "PT"}
+              onChange={(e) => regenerateSku(draft.categoryCode || "ER", e.target.value as MetalCode, draft.stoneShapeCode || "RD")}
+            >
+              {METAL_SWATCHES.map((m) => (
+                <option key={m.code} value={m.code}>{m.code} — {m.name}</option>
+              ))}
+            </select>
+          </label>
+          <label>Stone Shape Code
+            <select
+              value={draft.stoneShapeCode || "RD"}
+              onChange={(e) => regenerateSku(draft.categoryCode || "ER", draft.metalCode || "PT", e.target.value as StoneShapeCode)}
+            >
+              {STONE_SHAPES.map((s) => (
+                <option key={s.code} value={s.code}>{s.code} — {s.name}</option>
+              ))}
+            </select>
+          </label>
+          <label>Sub-Category / Style<input value={draft.style} onChange={(e) => setDraft({ ...draft, style: e.target.value })} /></label>
+          <label>Retail Price (GBP)<input type="number" value={draft.price} onChange={(e) => setDraft({ ...draft, price: Number(e.target.value) })} /></label>
+          <label>Stock Qty<input type="number" value={draft.stock} onChange={(e) => setDraft({ ...draft, stock: Number(e.target.value) })} /></label>
+          <label>Status<select value={draft.status} onChange={(e) => setDraft({ ...draft, status: e.target.value as AdminProduct["status"] })}><option>Active</option><option>Draft</option><option>Archived</option></select></label>
+          <label className="wide">Description<textarea value={draft.description} onChange={(e) => setDraft({ ...draft, description: e.target.value })} /></label>
+        </div>
+        <DialogFooter>
+          <button className="admin-secondary" onClick={onClose}>Cancel</button>
+          <button className="admin-primary" onClick={() => onSave(draft)}>Save product</button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
 }
 
 function statefulName(product: AdminProduct) { return !product.name.startsWith("New sample"); }
@@ -130,11 +338,11 @@ function OrdersView({ state, setState }: { state: AdminState; setState: React.Di
   return <><div className="admin-toolbar"><div className="admin-segment">{["All", "New", "Preparing", "Ready", "Completed"].map((item) => <button className={filter === item ? "active" : ""} key={item} onClick={() => setFilter(item)}>{item}</button>)}</div><button className="admin-secondary"><FileText />Export</button></div><section className="admin-card"><OrdersTable orders={orders} onStatus={(id, status) => { setState((current) => ({ ...current, orders: current.orders.map((o) => o.id === id ? { ...o, status } : o) })); toast.success("Sample order status updated"); }} /></section></>;
 }
 
-const titles: Record<string, [string, string]> = { overview: ["Good afternoon", "A focused view of today’s MAH activity."], products: ["Products", "Manage catalogue pieces, pricing and availability."], diamonds: ["Diamond inventory", "Review sample stones and prepare live supplier imports."], orders: ["Orders", "Track every order from payment review to fulfilment."], clients: ["Clients", "A relationship-led view of purchasers and active orders."], appointments: ["Appointments", "Confirm and manage personal consultations."], enquiries: ["Expert enquiries", "Keep every client conversation moving."], journal: ["Journal & pages", "Control editorial stories and core website content."], settings: ["Settings", "Store availability, messaging and production connections."] };
+const titles: Record<string, [string, string]> = { overview: ["Good afternoon", "A focused view of today’s MAH activity."], products: ["Products & Smart SKUs", "Manage all 8 catalogue categories, smart SKUs, pricing and Master Excel exports."], pricing: ["Wedding Band Pricing Recipe", "Confidential weight, metal spot, labour, markup and 26,325-row matrix engine."], diamonds: ["Diamond inventory", "Review sample stones and prepare live supplier imports."], orders: ["Orders", "Track every order from payment review to fulfilment."], clients: ["Clients", "A relationship-led view of purchasers and active orders."], appointments: ["Appointments", "Confirm and manage personal consultations."], enquiries: ["Expert enquiries", "Keep every client conversation moving."], journal: ["Journal & pages", "Control editorial stories and core website content."], settings: ["Settings", "Store availability, messaging and production connections."] };
 
 export function AdminPortal({ initialSection, userName, demoMode }: { initialSection: string; userName: string; demoMode: boolean }) {
   const router = useRouter(); const active = titles[initialSection] ? initialSection : "overview"; const [state, setState] = useAdminState();
   const go = (id: string) => router.push(id === "overview" ? "/admin" : `/admin/${id}`);
-  const content = active === "overview" ? <Overview state={state} go={go} /> : active === "products" ? <ProductsView state={state} setState={setState} /> : active === "diamonds" ? <DiamondsView /> : active === "orders" ? <OrdersView state={state} setState={setState} /> : active === "clients" ? <ClientsView state={state} /> : active === "appointments" || active === "enquiries" || active === "journal" ? <SimpleRecords kind={active} state={state} setState={setState} /> : <SettingsView state={state} setState={setState} />;
+  const content = active === "overview" ? <Overview state={state} go={go} /> : active === "products" ? <ProductsView state={state} setState={setState} /> : active === "pricing" ? <AdminPricingCalculator /> : active === "diamonds" ? <DiamondsView /> : active === "orders" ? <OrdersView state={state} setState={setState} /> : active === "clients" ? <ClientsView state={state} /> : active === "appointments" || active === "enquiries" || active === "journal" ? <SimpleRecords kind={active} state={state} setState={setState} /> : <SettingsView state={state} setState={setState} />;
   return <div className="admin-app"><SidebarProvider><Sidebar collapsible="offcanvas" className="admin-sidebar"><SidebarHeader><Link href="/admin" className="admin-brand"><span>MAH</span><small>Administration</small></Link></SidebarHeader><SidebarContent><SidebarGroup><SidebarGroupLabel>Operations</SidebarGroupLabel><SidebarGroupContent><SidebarMenu>{nav.map(({ id, label, icon: Icon, count }) => <SidebarMenuItem key={id}><SidebarMenuButton isActive={active === id} onClick={() => go(id)} tooltip={label}><Icon /><span>{label}</span>{count ? <em>{count}</em> : null}</SidebarMenuButton></SidebarMenuItem>)}</SidebarMenu></SidebarGroupContent></SidebarGroup></SidebarContent><SidebarFooter><Link href="/" className="admin-view-store"><ExternalLink />View storefront</Link><div className="admin-user"><span>{userName.slice(0, 1).toUpperCase()}</span><div><strong>{userName}</strong><small>{demoMode ? "Local demo access" : "Authorised administrator"}</small></div></div></SidebarFooter></Sidebar><SidebarInset className="admin-main"><header className="admin-topbar"><SidebarTrigger /><div className="admin-breadcrumb"><span>MAH</span><ChevronDown /><strong>{active === "overview" ? "Overview" : titles[active][0]}</strong></div><div className="admin-top-actions"><Link href="/" title="View storefront"><ExternalLink /></Link><button title="Notifications"><Bell /><i /></button></div></header>{demoMode && <div className="admin-demo-banner"><Sparkles />Demonstration administration — sample records are stored only in this browser.</div>}<div className="admin-content"><div className="admin-page-head"><div><p>{active === "overview" ? new Date().toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" }) : "MAH Administration"}</p><h1>{titles[active][0]}{active === "overview" ? `, ${userName.split(" ")[0]}.` : ""}</h1><span>{titles[active][1]}</span></div>{active === "overview" && <button className="admin-primary" onClick={() => go("products")}><Plus />Add a product</button>}</div>{content}</div></SidebarInset></SidebarProvider></div>;
 }

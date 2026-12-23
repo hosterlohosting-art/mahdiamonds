@@ -80,10 +80,11 @@ const megaMenus: Record<
       {
         title: "Discover",
         links: [
-          ["All Wedding Bands", "/wedding-rings"],
-          ["Diamond Eternity Bands", "/wedding-rings?style=diamond"],
-          ["Classic Court Bands", "/wedding-rings?style=plain"],
-          ["Curved & Shaped Bands", "/wedding-rings?style=shaped"],
+          ["All Wedding Bands (WB)", "/wedding-rings"],
+          ["Eternity Rings (ETR)", "/wedding-rings?category=eternity"],
+          ["Diamond Wedding Rings", "/wedding-rings?category=diamond"],
+          ["Classic Plain Bands", "/wedding-rings?category=plain"],
+          ["Women's & Men's Bands", "/wedding-rings?category=men"],
         ],
       },
       {
@@ -151,10 +152,12 @@ const megaMenus: Record<
       {
         title: "Categories",
         links: [
-          ["Rings", "/jewellery?style=ring"],
-          ["Earrings", "/jewellery?style=earrings"],
-          ["Necklaces", "/jewellery?style=necklace"],
-          ["Bracelets", "/jewellery?style=bracelet"],
+          ["Necklaces (NK)", "/jewellery?style=necklace"],
+          ["Earrings (ERG)", "/jewellery?style=earring"],
+          ["Pendants (PD)", "/jewellery?style=pendant"],
+          ["Bracelets (BR)", "/jewellery?style=bracelet"],
+          ["Eternity Rings (ETR)", "/jewellery?style=eternity"],
+          ["Gemstone Jewellery (GJ)", "/jewellery?style=gemstone"],
         ],
       },
       {
@@ -274,11 +277,12 @@ const mobileAccordionCategories = [
     title: "Wedding Rings",
     href: "/wedding-rings",
     sublinks: [
-      { label: "Women's Wedding Rings", href: "/wedding-rings?gender=women" },
-      { label: "Men's Wedding Rings", href: "/wedding-rings?gender=men" },
-      { label: "Diamond Wedding Rings", href: "/wedding-rings?style=diamond" },
-      { label: "Plain Wedding Rings", href: "/wedding-rings?style=plain" },
-      { label: "Bespoke Wedding Rings", href: "/wedding-rings?bespoke=true" },
+      { label: "Women's Wedding Rings", href: "/wedding-rings?category=women" },
+      { label: "Men's Wedding Rings", href: "/wedding-rings?category=men" },
+      { label: "Eternity Rings (ETR)", href: "/wedding-rings?category=eternity" },
+      { label: "Diamond Wedding Rings", href: "/wedding-rings?category=diamond" },
+      { label: "Plain Wedding Bands (WB)", href: "/wedding-rings?category=plain" },
+      { label: "Bespoke Wedding Rings", href: "/bespoke" },
     ],
   },
   {
@@ -298,10 +302,12 @@ const mobileAccordionCategories = [
     title: "Jewellery",
     href: "/jewellery",
     sublinks: [
-      { label: "Rings", href: "/jewellery?style=ring" },
-      { label: "Earrings", href: "/jewellery?style=earrings" },
-      { label: "Necklaces", href: "/jewellery?style=necklace" },
-      { label: "Bracelets", href: "/jewellery?style=bracelet" },
+      { label: "Necklaces (NK)", href: "/jewellery?style=necklace" },
+      { label: "Earrings (ERG)", href: "/jewellery?style=earring" },
+      { label: "Pendants (PD)", href: "/jewellery?style=pendant" },
+      { label: "Bracelets (BR)", href: "/jewellery?style=bracelet" },
+      { label: "Eternity Rings (ETR)", href: "/jewellery?style=eternity" },
+      { label: "Gemstone Jewellery (GJ)", href: "/jewellery?style=gemstone" },
       { label: "MAH Signatures", href: "/jewellery/signatures" },
     ],
   },

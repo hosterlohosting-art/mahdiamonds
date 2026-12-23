@@ -29,28 +29,28 @@ const CATEGORY_CARDS = [
     image: "/images/styles/halo.jpg",
   },
   {
-    id: "bracelet",
-    label: "BRACELETS",
-    filterValue: "bracelet",
-    image: "/images/styles/diamond-band.jpg",
-  },
-  {
-    id: "ring",
-    label: "RINGS",
-    filterValue: "ring",
-    image: "/images/mah-hero-concept.png",
-  },
-  {
     id: "pendant",
     label: "PENDANTS",
     filterValue: "pendant",
     image: "/images/styles/solitaire.jpg",
   },
   {
-    id: "mens",
-    label: "MEN’S JEWELLERY",
-    filterValue: "men",
+    id: "bracelet",
+    label: "BRACELETS",
+    filterValue: "bracelet",
     image: "/images/styles/diamond-band.jpg",
+  },
+  {
+    id: "eternity",
+    label: "ETERNITY RINGS",
+    filterValue: "eternity",
+    image: "/images/styles/diamond-band.jpg",
+  },
+  {
+    id: "gemstone",
+    label: "GEMSTONE JEWELLERY",
+    filterValue: "gemstone",
+    image: "/images/styles/halo.jpg",
   },
 ];
 
@@ -88,10 +88,16 @@ export function JewelleryLandingView({ page, query }: JewelleryLandingViewProps)
 
     // Filter by Category
     if (selectedCategory !== "all") {
-      list = list.filter((p) =>
-        p.style.toLowerCase().includes(selectedCategory.toLowerCase()) ||
-        p.name.toLowerCase().includes(selectedCategory.toLowerCase())
-      );
+      const cat = selectedCategory.toLowerCase();
+      list = list.filter((p) => {
+        if (cat === "gemstone") return p.categoryCode === "GJ" || p.style.toLowerCase().includes("gemstone");
+        if (cat === "eternity") return p.categoryCode === "ETR" || p.isEternity || p.style.toLowerCase().includes("eternity") || p.name.toLowerCase().includes("eternity");
+        return (
+          p.style.toLowerCase().includes(cat) ||
+          p.name.toLowerCase().includes(cat) ||
+          (p.subCategory?.toLowerCase().includes(cat) ?? false)
+        );
+      });
     }
 
     // Filter by Metal
@@ -107,9 +113,13 @@ export function JewelleryLandingView({ page, query }: JewelleryLandingViewProps)
 
     // Filter by Gemstone
     if (selectedGemstone !== "all") {
-      if (selectedGemstone === "diamond") {
-        list = list.filter((p) => p.name.toLowerCase().includes("diamond") || p.description.toLowerCase().includes("diamond"));
-      }
+      const g = selectedGemstone.toLowerCase();
+      list = list.filter(
+        (p) =>
+          (p.stoneType?.toLowerCase().includes(g) ?? false) ||
+          p.name.toLowerCase().includes(g) ||
+          p.description.toLowerCase().includes(g)
+      );
     }
 
     // Filter by Style
@@ -266,12 +276,14 @@ export function JewelleryLandingView({ page, query }: JewelleryLandingViewProps)
                   aria-label="Filter by Category"
                 >
                   <option value="all">Category</option>
-                  <option value="necklace">Necklaces</option>
-                  <option value="earring">Earrings</option>
-                  <option value="bracelet">Bracelets</option>
-                  <option value="ring">Rings</option>
-                  <option value="pendant">Pendants</option>
-                  <option value="men">Men's Jewellery</option>
+                  <option value="necklace">Necklaces (NK)</option>
+                  <option value="earring">Earrings (ERG)</option>
+                  <option value="pendant">Pendants (PD)</option>
+                  <option value="bracelet">Bracelets (BR)</option>
+                  <option value="eternity">Eternity Rings (ETR)</option>
+                  <option value="gemstone">Gemstone Jewellery (GJ)</option>
+                  <option value="ring">Signature Rings</option>
+                  <option value="men">Men&apos;s Jewellery</option>
                 </select>
                 <ChevronDown size={13} className="j-filter-chevron" />
               </div>
@@ -303,6 +315,9 @@ export function JewelleryLandingView({ page, query }: JewelleryLandingViewProps)
                 >
                   <option value="all">Gemstone / Diamond</option>
                   <option value="diamond">Certified Diamonds</option>
+                  <option value="sapphire">Ceylon Sapphire</option>
+                  <option value="emerald">Colombian Emerald</option>
+                  <option value="ruby">Burmese Ruby</option>
                 </select>
                 <ChevronDown size={13} className="j-filter-chevron" />
               </div>
@@ -421,7 +436,7 @@ export function JewelleryLandingView({ page, query }: JewelleryLandingViewProps)
                       <div className="j-card-info-box">
                         <h3 className="j-card-name">{p.name}</h3>
                         <p className="j-card-metal">{p.metal}</p>
-                        <p className="j-card-price">Price from MAH catalogue</p>
+                        <p className="j-card-price">From <strong>{money(p.price)}</strong></p>
                         <span className="j-card-view-details">
                           VIEW DETAILS <span className="view-arrow">&rarr;</span>
                         </span>

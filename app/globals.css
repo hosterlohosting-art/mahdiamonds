@@ -26,11 +26,17 @@
   --silver: #E4E6EB;
   --silver-chiseled: #9aa3b2;
 
-  /* Chaumet Satin Honey-Champagne Gold (Or Vendôme) */
+  /* Chaumet Satin Honey-Champagne Gold (Or Vendôme) & Approved MAH Metal Palette */
   --champagne: #C5A880;
   --champagne-light: #E0CEB0;
   --champagne-pale: #F6EFE5;
   --champagne-border: rgba(197, 168, 128, 0.35);
+
+  /* Approved Precious Metal Rendering Tokens (WhatsApp Spec) */
+  --gold-highlight: #F2D675;
+  --gold-18k: #D4AF37;
+  --rose-gold-highlight: #F3C7AD;
+  --platinum-base: #D9DDE0;
 
   /* Chaumet Inks & Typography Contrast */
   --ink: #0C1B54;
@@ -16177,8 +16183,8 @@ svg.lucide,
 
 .wr-category-strip-5col {
   display: grid;
-  grid-template-columns: repeat(5, 1fr);
-  gap: 16px;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 14px;
 }
 
 .wr-cat-item-btn {

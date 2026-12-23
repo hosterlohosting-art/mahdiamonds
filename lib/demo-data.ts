@@ -1,12 +1,20 @@
+import type { CatalogCategoryCode, MetalCode, StoneShapeCode } from "./metal-swatches";
+import { buildSmartSku } from "./metal-swatches";
+
 export type Product = {
   id: string;
+  sku?: string;
+  categoryCode?: CatalogCategoryCode;
   name: string;
   category: "engagement" | "wedding" | "jewellery";
   style: string;
   collection?: string;
   metal: string;
+  metalCode?: MetalCode;
+  metalWeightG?: number;
   availableMetals?: string[];
   price: number;
+  cost?: number;
   description: string;
   image: string;
   images?: string[];
@@ -19,6 +27,25 @@ export type Product = {
   width?: string;
   profile?: string;
   isDiamond?: boolean;
+  isEternity?: boolean;
+  stoneType?: string;
+  stoneShape?: string;
+  stoneShapeCode?: StoneShapeCode;
+  centerStoneCarat?: number;
+  totalCaratWeight?: number;
+  stoneClarity?: string;
+  stoneColor?: string;
+  stoneCut?: string;
+  certification?: "GIA" | "IGI" | "House Graded";
+  certificateNumber?: string;
+  stockQty?: number;
+  status?: "Active" | "Low Stock" | "On Order" | "Draft";
+  cadPath?: string;
+  renderPath?: string;
+  videoPath?: string;
+  threeDmPath?: string;
+  tags?: string[];
+  supplier?: string;
 };
 
 export type Diamond = {
@@ -486,6 +513,151 @@ export const products: Product[] = [
     settingDetails: ["Hidden Halo", "Cathedral Setting"],
   },
 
+  {
+    id: "ER-018",
+    sku: "ER-RAD-PT-RA-150-004",
+    categoryCode: "ER",
+    name: "The Radiant Architectural Solitaire",
+    category: "engagement",
+    style: "Solitaire",
+    subCategory: "Radiant Solitaire",
+    collection: "Sovereign Collection",
+    metal: "Platinum",
+    metalCode: "PT",
+    metalWeightG: 4.4,
+    availableMetals: ["Platinum", "18k Yellow Gold", "18k Rose Gold"],
+    price: 2250,
+    description: "Precision CAD-04 radiant-cut solitaire setting engineered with fine talon prongs and a luminous gallery in three signature precious metals.",
+    image: "/images/styles/solitaire.jpg",
+    images: [
+      "/images/styles/solitaire.jpg",
+      "/images/metals/platinum.jpg",
+      "/images/metals/yellow-gold.jpg",
+      "/images/metals/rose-gold.jpg",
+    ],
+    metalImages: {
+      "Platinum": "/images/metals/platinum.jpg",
+      "18k Yellow Gold": "/images/metals/yellow-gold.jpg",
+      "18k Rose Gold": "/images/metals/rose-gold.jpg",
+    },
+    badge: "CAD-04 Edition",
+    compatibleShapes: ["Radiant", "Emerald", "Cushion"],
+    settingDetails: ["Cathedral Setting", "Plain Band"],
+    stoneType: "Natural Diamond",
+    stoneShape: "Radiant",
+    stoneShapeCode: "RA",
+    centerStoneCarat: 1.5,
+    totalCaratWeight: 1.5,
+    stoneClarity: "VVS2",
+    stoneColor: "E",
+    stoneCut: "Excellent",
+    certification: "GIA",
+    tags: ["radiant", "solitaire", "cad-04", "3-metals"],
+  },
+
+  // ==========================================
+  // ETERNITY RINGS (Category Code: ETR)
+  // ==========================================
+  {
+    id: "ETR-001",
+    sku: "ETR-FUL-PT-RD-200-001",
+    categoryCode: "ETR",
+    name: "The Lumière Full Eternity Ring",
+    category: "wedding",
+    style: "Eternity",
+    subCategory: "Full Eternity",
+    collection: "Sovereign Collection",
+    metal: "Platinum",
+    metalCode: "PT",
+    metalWeightG: 4.1,
+    availableMetals: ["Platinum", "18k White Gold", "18k Yellow Gold", "18k Rose Gold"],
+    price: 2850,
+    gender: "women",
+    width: "2.5mm",
+    profile: "Traditional Court",
+    isDiamond: true,
+    isEternity: true,
+    stoneType: "Natural Diamond",
+    stoneShape: "Round",
+    stoneShapeCode: "RD",
+    totalCaratWeight: 2.0,
+    stoneClarity: "VS1",
+    stoneColor: "E",
+    stoneCut: "Excellent",
+    certification: "GIA",
+    description: "An unbroken circle of calibrated round brilliant diamonds set in low-profile shared claws of solid 950 platinum.",
+    image: "/images/styles/diamond-band.jpg",
+    images: ["/images/styles/diamond-band.jpg", "/images/metals/platinum.jpg"],
+    badge: "Eternity Signature",
+    tags: ["eternity", "full-eternity", "diamond", "platinum"],
+  },
+  {
+    id: "ETR-002",
+    sku: "ETR-HLF-YG-OV-120-002",
+    categoryCode: "ETR",
+    name: "The Sovereign Oval Half Eternity",
+    category: "wedding",
+    style: "Eternity",
+    subCategory: "Half Eternity",
+    collection: "Vendôme Suite",
+    metal: "18k Yellow Gold",
+    metalCode: "YG",
+    metalWeightG: 3.4,
+    availableMetals: ["18k Yellow Gold", "Platinum", "18k Rose Gold", "18k White Gold"],
+    price: 2150,
+    gender: "women",
+    width: "3mm",
+    profile: "Traditional Court",
+    isDiamond: true,
+    isEternity: true,
+    stoneType: "Natural Diamond",
+    stoneShape: "Oval",
+    stoneShapeCode: "OV",
+    totalCaratWeight: 1.2,
+    stoneClarity: "VS1",
+    stoneColor: "F",
+    stoneCut: "Excellent",
+    certification: "GIA",
+    description: "East-west and north-south proportioned oval diamonds hand-set across the upper half for effortless stacking and resizing.",
+    image: "/images/styles/diamond-band.jpg",
+    images: ["/images/styles/diamond-band.jpg", "/images/metals/yellow-gold.jpg"],
+    badge: "London Classic",
+    tags: ["eternity", "half-eternity", "oval", "yellow-gold"],
+  },
+  {
+    id: "ETR-003",
+    sku: "ETR-EMR-PT-EM-300-003",
+    categoryCode: "ETR",
+    name: "The Architectural Emerald-Cut Eternity",
+    category: "wedding",
+    style: "Eternity",
+    subCategory: "Emerald Eternity",
+    collection: "Heritage Suite",
+    metal: "Platinum",
+    metalCode: "PT",
+    metalWeightG: 5.2,
+    availableMetals: ["Platinum", "18k White Gold", "18k Yellow Gold"],
+    price: 4650,
+    gender: "unisex",
+    width: "3.5mm",
+    profile: "Flat Court",
+    isDiamond: true,
+    isEternity: true,
+    stoneType: "Natural Diamond",
+    stoneShape: "Emerald",
+    stoneShapeCode: "EM",
+    totalCaratWeight: 3.0,
+    stoneClarity: "VVS2",
+    stoneColor: "D",
+    stoneCut: "Excellent",
+    certification: "GIA",
+    description: "Step-cut emerald diamonds aligned in an architectural gallery, creating a serene hall-of-mirrors light return.",
+    image: "/images/styles/diamond-band.jpg",
+    images: ["/images/styles/diamond-band.jpg", "/images/metals/platinum.jpg"],
+    badge: "Haute Joaillerie",
+    tags: ["eternity", "emerald-cut", "platinum"],
+  },
+
   // ==========================================
   // WEDDING RINGS (Section 10)
   // ==========================================
@@ -804,19 +976,147 @@ export const products: Product[] = [
   },
   {
     id: "JW-010",
+    sku: "ETR-FUL-PT-RD-250-004",
+    categoryCode: "ETR",
     name: "Royal Diamond Eternity Ring",
     category: "jewellery",
-    style: "Ring",
+    style: "Eternity Ring",
+    subCategory: "Eternity Ring",
     collection: "Heritage Suite",
     metal: "Platinum",
+    metalCode: "PT",
     availableMetals: ["Platinum", "18k White Gold", "18k Yellow Gold"],
     price: 4200,
+    isEternity: true,
+    stoneType: "Natural Diamond",
+    stoneShape: "Round",
+    stoneShapeCode: "RD",
+    totalCaratWeight: 2.5,
     description: "A complete circle of uniform brilliant-cut diamonds secured in shared four-claw settings.",
     image: "/images/styles/diamond-band.jpg",
     images: [
       "/images/styles/diamond-band.jpg",
       "/images/metals/platinum.jpg",
     ],
+    badge: "Eternity Suite",
+  },
+
+  // ==========================================
+  // GEMSTONE JEWELLERY (Category Code: GJ)
+  // ==========================================
+  {
+    id: "GJ-001",
+    sku: "GJ-SAP-PT-OV-220-001",
+    categoryCode: "GJ",
+    name: "Royal Ceylon Sapphire & Diamond Ring",
+    category: "jewellery",
+    style: "Gemstone Jewellery",
+    subCategory: "Sapphire Ring",
+    collection: "Heritage Suite",
+    metal: "Platinum",
+    metalCode: "PT",
+    metalWeightG: 5.4,
+    availableMetals: ["Platinum", "18k White Gold", "18k Yellow Gold"],
+    price: 5850,
+    stoneType: "Natural Ceylon Sapphire & Diamond",
+    stoneShape: "Oval",
+    stoneShapeCode: "OV",
+    centerStoneCarat: 2.2,
+    totalCaratWeight: 2.75,
+    stoneClarity: "Eye Clean",
+    stoneColor: "Royal Blue",
+    stoneCut: "Excellent",
+    certification: "GIA",
+    description: "An unheated velvet-blue Ceylon sapphire framed by a scalloped halo of D-E colour brilliant diamonds in solid 950 platinum.",
+    image: "/images/styles/halo.jpg",
+    images: ["/images/styles/halo.jpg", "/images/metals/platinum.jpg"],
+    badge: "Gemstone Signature",
+    tags: ["gemstone", "sapphire", "halo", "platinum"],
+  },
+  {
+    id: "GJ-002",
+    sku: "GJ-EMR-YG-EM-180-002",
+    categoryCode: "GJ",
+    name: "Colombian Emerald & Diamond Pendant",
+    category: "jewellery",
+    style: "Gemstone Jewellery",
+    subCategory: "Emerald Pendant",
+    collection: "Vendôme Suite",
+    metal: "18k Yellow Gold",
+    metalCode: "YG",
+    metalWeightG: 4.1,
+    availableMetals: ["18k Yellow Gold", "Platinum", "18k White Gold"],
+    price: 4400,
+    stoneType: "Natural Colombian Emerald & Diamond",
+    stoneShape: "Emerald",
+    stoneShapeCode: "EM",
+    centerStoneCarat: 1.8,
+    totalCaratWeight: 2.1,
+    stoneClarity: "Minor Oil",
+    stoneColor: "Vivid Green",
+    stoneCut: "Excellent",
+    certification: "GIA",
+    description: "A vivid green octagonal Colombian emerald suspended beneath a pear-cut diamond bail in classic 18ct yellow gold.",
+    image: "/images/styles/solitaire.jpg",
+    images: ["/images/styles/solitaire.jpg", "/images/metals/yellow-gold.jpg"],
+    badge: "Haute Joaillerie",
+    tags: ["gemstone", "emerald", "pendant", "yellow-gold"],
+  },
+  {
+    id: "GJ-003",
+    sku: "GJ-RUB-RG-PE-150-003",
+    categoryCode: "GJ",
+    name: "Pigeon-Blood Ruby & Diamond Drop Earrings",
+    category: "jewellery",
+    style: "Gemstone Jewellery",
+    subCategory: "Ruby Earrings",
+    collection: "Celeste Collection",
+    metal: "18k Rose Gold",
+    metalCode: "RG",
+    metalWeightG: 4.8,
+    availableMetals: ["18k Rose Gold", "18k Yellow Gold", "Platinum"],
+    price: 4950,
+    stoneType: "Natural Ruby & Diamond",
+    stoneShape: "Pear",
+    stoneShapeCode: "PE",
+    centerStoneCarat: 1.5,
+    totalCaratWeight: 2.2,
+    stoneClarity: "Eye Clean",
+    stoneColor: "Pigeon Blood Red",
+    stoneCut: "Excellent",
+    certification: "GIA",
+    description: "Matched pear-cut rubies articulated beneath pavé diamond clusters in warm 18ct rose gold.",
+    image: "/images/styles/trilogy.jpg",
+    images: ["/images/styles/trilogy.jpg", "/images/metals/rose-gold.jpg"],
+    badge: "Gemstone Edition",
+    tags: ["gemstone", "ruby", "earrings", "rose-gold"],
+  },
+  {
+    id: "GJ-004",
+    sku: "GJ-SAP-WG-RD-320-004",
+    categoryCode: "GJ",
+    name: "Midnight Sapphire & Diamond Riviera Bracelet",
+    category: "jewellery",
+    style: "Gemstone Jewellery",
+    subCategory: "Sapphire Bracelet",
+    collection: "Luna Suite",
+    metal: "18k White Gold",
+    metalCode: "WG",
+    metalWeightG: 11.6,
+    availableMetals: ["18k White Gold", "Platinum"],
+    price: 6400,
+    stoneType: "Natural Sapphire & Diamond",
+    stoneShape: "Round",
+    stoneShapeCode: "RD",
+    totalCaratWeight: 3.2,
+    stoneClarity: "VS1",
+    stoneColor: "Royal Blue / E",
+    stoneCut: "Excellent",
+    certification: "GIA",
+    description: "Alternating calibrated blue sapphires and round brilliant diamonds articulated in an heirloom tennis bracelet.",
+    image: "/images/styles/diamond-band.jpg",
+    images: ["/images/styles/diamond-band.jpg", "/images/metals/white-gold.jpg"],
+    tags: ["gemstone", "sapphire", "bracelet", "white-gold"],
   },
 ];
 
@@ -895,4 +1195,147 @@ export const money = (value: number, overrideCurrency?: CurrencyCode) => {
 
 export const getProduct = (id?: string | null) => products.find((item) => item.id === id) || products[0];
 export const getDiamond = (id?: string | null) => diamonds.find((item) => item.id === id) || diamonds[0];
+
+/**
+ * Derives a Master Plan Smart SKU for any product if not explicitly set:
+ * Format: [Category]-[SubCategory]-[Metal]-[StoneShape]-[CaratRange]-[Sequence]
+ */
+export function resolveProductSku(product: Product, index = 0): string {
+  if (product.sku) return product.sku;
+
+  const catCode: CatalogCategoryCode =
+    product.categoryCode ||
+    (product.isEternity
+      ? "ETR"
+      : product.category === "engagement"
+      ? "ER"
+      : product.category === "wedding"
+      ? "WB"
+      : product.style.toLowerCase().includes("gemstone")
+      ? "GJ"
+      : product.style.toLowerCase().includes("pendant")
+      ? "PD"
+      : product.style.toLowerCase().includes("necklace")
+      ? "NK"
+      : product.style.toLowerCase().includes("earring")
+      ? "ERG"
+      : product.style.toLowerCase().includes("bracelet")
+      ? "BR"
+      : "ER");
+
+  const lowerMetal = product.metal.toLowerCase();
+  const metalCode: MetalCode =
+    product.metalCode ||
+    (lowerMetal.includes("platinum")
+      ? "PT"
+      : lowerMetal.includes("yellow")
+      ? "YG"
+      : lowerMetal.includes("rose")
+      ? "RG"
+      : lowerMetal.includes("white")
+      ? "WG"
+      : lowerMetal.includes("silver")
+      ? "SS"
+      : "TT");
+
+  const seqMatch = product.id.match(/\d+/);
+  const seq = seqMatch ? parseInt(seqMatch[0], 10) || index + 1 : index + 1;
+
+  return buildSmartSku({
+    categoryCode: catCode,
+    subCategory: product.subCategory || product.style || "STD",
+    metalCode,
+    stoneShapeCode: product.stoneShapeCode || (product.isDiamond === false ? "NA" : "RD"),
+    caratWeight: product.centerStoneCarat ?? product.totalCaratWeight ?? (product.isDiamond === false ? 0 : 1.0),
+    sequence: seq,
+  });
+}
+
+/**
+ * Exports products in the 29-column Master Excel Sheet structure (Columns A–AC)
+ * from the Diamond Jewellery Catalog & Excel Master Plan.
+ */
+export function exportMasterCatalogCsv(list: Product[] = products): string {
+  const headers = [
+    "SKU",
+    "Product Name",
+    "Category",
+    "Sub-Category",
+    "Metal Type",
+    "Metal Weight (g)",
+    "Stone Type",
+    "Stone Shape",
+    "Center Stone Carat",
+    "Total Carat Weight",
+    "Stone Clarity",
+    "Stone Color",
+    "Stone Cut",
+    "Certification",
+    "Certificate #",
+    "Ring Size / Length",
+    "Width (mm)",
+    "Price (GBP)",
+    "Cost",
+    "Stock Qty",
+    "Status",
+    "CAD Image Path",
+    "Render Image Path",
+    "Video Path",
+    "3DM File Path",
+    "Description",
+    "Tags",
+    "Date Created",
+    "Supplier/Vendor",
+  ];
+
+  const escapeCsv = (val: string | number | undefined) => {
+    const s = String(val ?? "");
+    return s.includes(",") || s.includes('"') || s.includes("\n")
+      ? `"${s.replace(/"/g, '""')}"`
+      : s;
+  };
+
+  const rows = [headers.join(",")];
+  list.forEach((p, idx) => {
+    const sku = resolveProductSku(p, idx);
+    const estCost = p.cost ?? Math.round(p.price * 0.52);
+    rows.push(
+      [
+        sku,
+        p.name,
+        p.categoryCode || p.category,
+        p.subCategory || p.style,
+        p.metal,
+        p.metalWeightG ?? 4.2,
+        p.stoneType || (p.isDiamond === false ? "None" : "Natural Diamond"),
+        p.stoneShape || (p.isDiamond === false ? "N/A" : "Round Brilliant"),
+        p.centerStoneCarat ?? (p.isDiamond === false ? 0 : 1.0),
+        p.totalCaratWeight ?? (p.isDiamond === false ? 0 : 1.15),
+        p.stoneClarity || (p.isDiamond === false ? "N/A" : "VS1"),
+        p.stoneColor || (p.isDiamond === false ? "N/A" : "F"),
+        p.stoneCut || (p.isDiamond === false ? "N/A" : "Excellent"),
+        p.certification || (p.isDiamond === false ? "N/A" : "GIA"),
+        p.certificateNumber || "",
+        p.category === "jewellery" && p.style.toLowerCase().includes("necklace") ? "18 in" : "UK M",
+        p.width ? p.width.replace("mm", "") : "2.0",
+        p.price,
+        estCost,
+        p.stockQty ?? 5,
+        p.status || "Active",
+        p.cadPath || `/01_CAD_Files/${sku}.step`,
+        p.renderPath || `/02_Renders/${sku}.jpg`,
+        p.videoPath || `/04_Videos/${sku}_360.mp4`,
+        p.threeDmPath || `/05_3DM_Files/${sku}.3dm`,
+        p.description,
+        (p.tags || [p.style.toLowerCase(), p.category]).join(", "),
+        "2026-09-15",
+        p.supplier || "MAH London Atelier",
+      ]
+        .map(escapeCsv)
+        .join(",")
+    );
+  });
+
+  return rows.join("\n");
+}
 

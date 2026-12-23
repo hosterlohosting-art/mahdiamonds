@@ -20,7 +20,18 @@ import {
   RotateCcw,
   Diamond,
 } from "lucide-react";
-import { products, money, getProduct, type Product } from "@/lib/demo-data";
+import { products, money, getProduct, resolveProductSku, type Product } from "@/lib/demo-data";
+import {
+  BAND_DEPTH_OPTIONS,
+  BAND_PROFILES,
+  BAND_WIDTHS_MM,
+  UK_FINGER_SIZES,
+  getPublicWeddingBandQuote,
+  mapStorefrontMetalToBandMetal,
+  mapStorefrontProfileToBandProfile,
+  type BandProfile,
+} from "@/lib/wedding-band-pricing";
+import { getMetalSwatch } from "@/lib/metal-swatches";
 import { useDemoStore } from "@/components/demo-store-provider";
 import { RingSizeGuideModal } from "@/components/ring-size-guide-modal";
 import type { RoutePage } from "@/lib/site-data";
@@ -81,61 +92,47 @@ export function WeddingRingDetailView({
     );
   }, [targetId]);
 
-  // 2. Product Options Configuration
-  const availableMetals = product.availableMetals || [
-    "Solid Platinum 950",
+  // 2. Product Options Configuration (aligned to 26,325-row Wedding Band Matrix)
+  const availableMetals = [
+    "Platinum 950",
     "18k Yellow Gold",
     "18k White Gold",
     "18k Rose Gold",
+    "14ct Yellow Gold",
+    "9ct Yellow Gold",
+    "Palladium 950",
   ];
 
-  const availableWidths = ["2mm", "2.5mm", "3mm", "4mm", "5mm", "6mm"];
-  const availableProfiles = [
-    "Traditional Court",
-    "Flat Court",
-    "Flat Profile",
-    "Contour / Shaped",
-  ];
+  const availableWidths = BAND_WIDTHS_MM.map((w) => `${w}mm`);
+  const availableProfiles: BandProfile[] = BAND_PROFILES.map((p) => p.name);
   const availableFinishes = [
     "High Polish Mirror",
     "Brushed / Satin",
     "Hammered Artisanal",
     "Milgrain Edge",
   ];
-  const availableSizes = [
-    "I",
-    "J",
-    "K",
-    "L",
-    "M (Standard)",
-    "N",
-    "O",
-    "P",
-    "Q",
-    "R",
-    "S",
-    "T",
-    "U",
-    "V",
-    "W",
-    "X",
-    "Y",
-    "Z",
-  ];
+  const availableSizes = UK_FINGER_SIZES;
 
-  const [selectedMetal, setSelectedMetal] = useState<string>(
-    product.metal || "Solid Platinum 950"
+  const initialMetal = product.metal.toLowerCase().includes("platinum")
+    ? "Platinum 950"
+    : availableMetals.find((m) => m.toLowerCase() === product.metal.toLowerCase()) ||
+      "18k Yellow Gold";
+
+  const initialWidth =
+    product.width && availableWidths.includes(product.width)
+      ? product.width
+      : "3mm";
+
+  const [selectedMetal, setSelectedMetal] = useState<string>(initialMetal);
+  const [selectedWidth, setSelectedWidth] = useState<string>(initialWidth);
+  const [selectedProfile, setSelectedProfile] = useState<BandProfile>(
+    mapStorefrontProfileToBandProfile(product.profile || "Traditional Court")
   );
-  const [selectedWidth, setSelectedWidth] = useState<string>(
-    product.width || "3mm"
-  );
-  const [selectedProfile, setSelectedProfile] = useState<string>(
-    product.profile || "Traditional Court"
-  );
+  const [selectedDepthMm, setSelectedDepthMm] = useState<number>(1.8);
   const [selectedFinish, setSelectedFinish] = useState<string>(
     "High Polish Mirror"
   );
-  const [selectedSize, setSelectedSize] = useState<string>("M (Standard)");
+  const [selectedSize, setSelectedSize] = useState<string>("M");
   const [isSizeGuideOpen, setIsSizeGuideOpen] = useState<boolean>(false);
   const [activeImageIndex, setActiveImageIndex] = useState<number>(0);
   const [activeTab, setActiveTab] = useState<
@@ -171,25 +168,37 @@ export function WeddingRingDetailView({
     return list.slice(0, 4);
   }, [product]);
 
-  // Dynamic Price calculation based on metal and width
+  // Live Public Wedding Band Quote (Confidential cost/markup strictly hidden)
+  const publicBandQuote = useMemo(() => {
+    const widthNum = parseFloat(selectedWidth.replace("mm", "")) || 3;
+    return getPublicWeddingBandQuote({
+      profile: selectedProfile,
+      metal: mapStorefrontMetalToBandMetal(selectedMetal),
+      fingerSize: selectedSize,
+      widthMm: widthNum,
+      depthMm: selectedDepthMm,
+    });
+  }, [selectedProfile, selectedMetal, selectedSize, selectedWidth, selectedDepthMm]);
+
+  // Dynamic Price: exact retail matrix for plain bands; diamond/eternity bands add setting & stone value
   const dynamicPrice = useMemo(() => {
-    let base = product.price;
-
-    // Metal modifiers
-    if (selectedMetal.includes("Platinum")) {
-      if (!product.metal.includes("Platinum")) base += 250;
-    } else if (selectedMetal.includes("18k")) {
-      if (product.metal.includes("Platinum")) base -= 200;
+    if (product.isDiamond || product.isEternity || product.style === "Diamond" || product.style === "Eternity") {
+      // Base diamond/eternity setting price + metal/weight delta relative to 3mm 1.8mm M
+      const refQuote = getPublicWeddingBandQuote({
+        profile: "Traditional Court",
+        metal: mapStorefrontMetalToBandMetal(product.metal),
+        fingerSize: "M",
+        widthMm: 3,
+        depthMm: 1.8,
+      });
+      const delta = publicBandQuote.retailGbp - refQuote.retailGbp;
+      return Math.max(850, Math.round(product.price + delta));
     }
+    return publicBandQuote.retailGbp;
+  }, [product, publicBandQuote]);
 
-    // Width modifiers
-    if (selectedWidth === "4mm") base += 80;
-    else if (selectedWidth === "5mm") base += 160;
-    else if (selectedWidth === "6mm") base += 240;
-    else if (selectedWidth === "2mm") base -= 40;
-
-    return Math.max(450, base);
-  }, [product.price, product.metal, selectedMetal, selectedWidth]);
+  const activeSwatch = getMetalSwatch(selectedMetal);
+  const productSku = resolveProductSku(product);
 
   // Wishlist handler
   const isWishlisted = store.wishlist.includes(product.id);
@@ -215,7 +224,7 @@ export function WeddingRingDetailView({
       finish: selectedFinish,
       price: dynamicPrice,
       image: galleryImages[activeImageIndex] || product.image,
-      detail: `${selectedMetal} · ${selectedWidth} ${selectedProfile} · Size ${selectedSize} · ${selectedFinish}`,
+      detail: `${selectedMetal} · ${selectedWidth} / ${selectedDepthMm}mm ${selectedProfile} · UK Size ${selectedSize} · ${selectedFinish} · Est. ${publicBandQuote.weightG.toFixed(2)}g`,
     };
 
     store.addProduct(
@@ -369,17 +378,42 @@ export function WeddingRingDetailView({
             </p>
 
             <div className="wr-price-display">
-              <span className="wr-price-from-label">Price from</span>
-              <strong className="wr-price-amount">{money(dynamicPrice)}</strong>
+              <span className="wr-price-from-label">
+                {product.isDiamond || product.isEternity ? "Configured price (incl. VAT)" : "Live atelier price (incl. VAT)"}
+              </span>
+              <strong className="wr-price-amount">
+                {new Intl.NumberFormat("en-GB", {
+                  style: "currency",
+                  currency: "GBP",
+                  minimumFractionDigits: product.isDiamond || product.isEternity ? 0 : 2,
+                  maximumFractionDigits: product.isDiamond || product.isEternity ? 0 : 2,
+                }).format(dynamicPrice)}
+              </strong>
+              <span style={{ fontSize: "0.72rem", color: "var(--muted)", marginTop: 4 }}>
+                Est. Weight: <strong>{publicBandQuote.weightG.toFixed(3)} g</strong> · SKU: <code>{productSku}</code>
+              </span>
             </div>
           </div>
 
           {/* CONFIGURATION DROPDOWNS */}
           <div className="wr-options-form">
-            {/* 1. METAL */}
+            {/* 1. METAL WITH APPROVED METALLIC SWATCHES */}
             <div className="wr-opt-row">
               <label htmlFor="wr-metal-select" className="wr-opt-label">
                 METAL
+                <span
+                  aria-hidden="true"
+                  style={{
+                    display: "inline-block",
+                    width: 12,
+                    height: 12,
+                    borderRadius: "50%",
+                    background: activeSwatch.gradient,
+                    border: "1px solid rgba(12,27,84,0.22)",
+                    marginLeft: 8,
+                    verticalAlign: "middle",
+                  }}
+                />
               </label>
               <div className="wr-select-wrap">
                 <select
@@ -400,7 +434,7 @@ export function WeddingRingDetailView({
             {/* 2. WIDTH */}
             <div className="wr-opt-row">
               <label htmlFor="wr-width-select" className="wr-opt-label">
-                WIDTH
+                WIDTH (2–8 MM)
               </label>
               <div className="wr-select-wrap">
                 <select
@@ -418,7 +452,28 @@ export function WeddingRingDetailView({
               </div>
             </div>
 
-            {/* 3. PROFILE */}
+            {/* 3. DEPTH / WEIGHT CATEGORY */}
+            <div className="wr-opt-row">
+              <label htmlFor="wr-depth-select" className="wr-opt-label">
+                DEPTH / WEIGHT
+              </label>
+              <div className="wr-select-wrap">
+                <select
+                  id="wr-depth-select"
+                  value={selectedDepthMm}
+                  onChange={(e) => setSelectedDepthMm(Number(e.target.value))}
+                  className="wr-opt-select"
+                >
+                  {BAND_DEPTH_OPTIONS.map((opt) => (
+                    <option key={opt.category} value={opt.depthMm}>
+                      {opt.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+
+            {/* 4. PROFILE */}
             <div className="wr-opt-row">
               <label htmlFor="wr-profile-select" className="wr-opt-label">
                 PROFILE
@@ -427,7 +482,7 @@ export function WeddingRingDetailView({
                 <select
                   id="wr-profile-select"
                   value={selectedProfile}
-                  onChange={(e) => setSelectedProfile(e.target.value)}
+                  onChange={(e) => setSelectedProfile(e.target.value as BandProfile)}
                   className="wr-opt-select"
                 >
                   {availableProfiles.map((p) => (
@@ -611,12 +666,20 @@ export function WeddingRingDetailView({
                   <strong>{selectedMetal}</strong>
                 </div>
                 <div className="wr-spec-row">
-                  <span>Band Width</span>
-                  <strong>{selectedWidth}</strong>
+                  <span>Band Width / Depth</span>
+                  <strong>{selectedWidth} / {selectedDepthMm} mm</strong>
+                </div>
+                <div className="wr-spec-row">
+                  <span>Estimated Weight</span>
+                  <strong>{publicBandQuote.weightG.toFixed(3)} g</strong>
                 </div>
                 <div className="wr-spec-row">
                   <span>Band Profile</span>
                   <strong>{selectedProfile}</strong>
+                </div>
+                <div className="wr-spec-row">
+                  <span>SKU Reference</span>
+                  <strong>{productSku}</strong>
                 </div>
                 <div className="wr-spec-row">
                   <span>Surface Finish</span>

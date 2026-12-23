@@ -31,7 +31,11 @@ export function WeddingRingsLandingView({ page, query }: WeddingRingsLandingView
 
   // Active Category Selection
   const [activeCategory, setActiveCategory] = useState<string>(
-    typeof query?.category === "string" ? query.category : "all"
+    typeof query?.category === "string"
+      ? query.category.toLowerCase()
+      : typeof query?.style === "string"
+      ? query.style.toLowerCase()
+      : "all"
   );
 
   // Filters State
@@ -54,8 +58,9 @@ export function WeddingRingsLandingView({ page, query }: WeddingRingsLandingView
       // 1. Top Category Bar Filter
       if (activeCategory === "women" && product.gender === "men") return false;
       if (activeCategory === "men" && product.gender === "women") return false;
-      if (activeCategory === "diamond" && !product.isDiamond && product.style !== "Diamond") return false;
-      if (activeCategory === "plain" && (product.isDiamond || product.style === "Diamond")) return false;
+      if (activeCategory === "eternity" && !product.isEternity && product.categoryCode !== "ETR" && product.style.toLowerCase() !== "eternity") return false;
+      if (activeCategory === "diamond" && !product.isDiamond && product.style !== "Diamond" && !product.isEternity) return false;
+      if (activeCategory === "plain" && (product.isDiamond || product.style === "Diamond" || product.isEternity)) return false;
 
       // 2. Dropdown Filters
       if (selectedStyle !== "all" && product.style.toLowerCase() !== selectedStyle.toLowerCase()) {
@@ -192,7 +197,22 @@ export function WeddingRingsLandingView({ page, query }: WeddingRingsLandingView
             </div>
           </button>
 
-          {/* 3. DIAMOND WEDDING RINGS */}
+          {/* 3. ETERNITY RINGS (ETR) */}
+          <button
+            type="button"
+            className={`wr-cat-item-btn facet-oct-sm ${activeCategory === "eternity" ? "active" : ""}`}
+            onClick={() => setActiveCategory(activeCategory === "eternity" ? "all" : "eternity")}
+          >
+            <div className="wr-cat-icon">
+              <Sparkles size={20} strokeWidth={1.4} />
+            </div>
+            <div className="wr-cat-text">
+              <strong>ETERNITY</strong>
+              <span>RINGS (ETR)</span>
+            </div>
+          </button>
+
+          {/* 4. DIAMOND WEDDING RINGS */}
           <button
             type="button"
             className={`wr-cat-item-btn facet-oct-sm ${activeCategory === "diamond" ? "active" : ""}`}
@@ -207,7 +227,7 @@ export function WeddingRingsLandingView({ page, query }: WeddingRingsLandingView
             </div>
           </button>
 
-          {/* 4. PLAIN WEDDING RINGS */}
+          {/* 5. PLAIN WEDDING RINGS */}
           <button
             type="button"
             className={`wr-cat-item-btn facet-oct-sm ${activeCategory === "plain" ? "active" : ""}`}
@@ -218,11 +238,11 @@ export function WeddingRingsLandingView({ page, query }: WeddingRingsLandingView
             </div>
             <div className="wr-cat-text">
               <strong>PLAIN</strong>
-              <span>WEDDING RINGS</span>
+              <span>WEDDING BANDS</span>
             </div>
           </button>
 
-          {/* 5. BESPOKE WEDDING RINGS (SPECIAL ROUTE TO BESPOKE JOURNEY) */}
+          {/* 6. BESPOKE WEDDING RINGS (SPECIAL ROUTE TO BESPOKE JOURNEY) */}
           <Link
             href="/bespoke"
             className="wr-cat-item-btn wr-cat-bespoke facet-oct-sm"
@@ -257,8 +277,9 @@ export function WeddingRingsLandingView({ page, query }: WeddingRingsLandingView
                 aria-label="Filter by Style"
               >
                 <option value="all">STYLE</option>
-                <option value="plain">Plain</option>
+                <option value="plain">Plain Band</option>
                 <option value="diamond">Diamond Set</option>
+                <option value="eternity">Eternity Ring</option>
               </select>
               <ChevronDown size={14} className="wr-filter-chevron" />
             </div>
@@ -310,7 +331,8 @@ export function WeddingRingsLandingView({ page, query }: WeddingRingsLandingView
                 aria-label="Filter by Profile"
               >
                 <option value="all">PROFILE</option>
-                <option value="court">Traditional Court</option>
+                <option value="traditional court">Traditional Court</option>
+                <option value="d-shape">D-Shape</option>
                 <option value="flat court">Flat Court</option>
                 <option value="flat">Flat</option>
                 <option value="contour">Contour</option>
