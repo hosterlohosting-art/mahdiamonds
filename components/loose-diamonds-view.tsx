@@ -82,6 +82,69 @@ export function LooseDiamondsView({ page, query, mode = "loose" }: LooseDiamonds
   const [compareList, setCompareList] = useState<string[]>([]);
   const [showCompareModal, setShowCompareModal] = useState<boolean>(false);
 
+  // 7. Live Nivoda GraphQL Feed State
+  const [liveDiamonds, setLiveDiamonds] = useState<DiamondType[]>([]);
+  const [isLoadingLive, setIsLoadingLive] = useState<boolean>(true);
+  const [liveSource, setLiveSource] = useState<"nivoda" | "maison">("nivoda");
+  const [liveEnv, setLiveEnv] = useState<string>("staging");
+  const [totalAvailable, setTotalAvailable] = useState<number>(0);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    const timer = window.setTimeout(async () => {
+      setIsLoadingLive(true);
+      try {
+        const params = new URLSearchParams({
+          type: originType,
+          shape: selectedShape,
+          minCarat: String(minCarat),
+          maxCarat: String(maxCarat),
+          minPrice: String(minPrice),
+          maxPrice: String(maxPrice),
+          lab: selectedLab,
+          sort: sortBy,
+          limit: "40",
+        });
+        const res = await fetch(`/api/diamonds?${params.toString()}`, {
+          signal: controller.signal,
+        });
+        if (res.ok) {
+          const data = (await res.json()) as {
+            diamonds?: DiamondType[];
+            source?: string;
+            environment?: string;
+            totalAvailable?: number;
+          };
+          if (Array.isArray(data.diamonds)) {
+            setLiveDiamonds(data.diamonds);
+            setLiveSource(data.source === "nivoda" ? "nivoda" : "maison");
+            setLiveEnv(data.environment || "staging");
+            setTotalAvailable(data.totalAvailable || data.diamonds.length);
+          }
+        }
+      } catch (err: unknown) {
+        if ((err as { name?: string })?.name !== "AbortError") {
+          setLiveSource("maison");
+        }
+      } finally {
+        setIsLoadingLive(false);
+      }
+    }, 220);
+
+    return () => {
+      window.clearTimeout(timer);
+      controller.abort();
+    };
+  }, [originType, selectedShape, minCarat, maxCarat, minPrice, maxPrice, selectedLab, sortBy]);
+
+  const activePool = useMemo(
+    () => (liveDiamonds.length > 0 ? liveDiamonds : diamonds),
+    [liveDiamonds]
+  );
+
+  const resolveDiamond = (id: string): DiamondType =>
+    activePool.find((d) => d.id === id) || getDiamond(id);
+
   // Sync with incoming query parameters
   useEffect(() => {
     if (typeof query?.type === "string") {
@@ -130,7 +193,7 @@ export function LooseDiamondsView({ page, query, mode = "loose" }: LooseDiamonds
 
   // Filter diamonds dynamically
   const filteredDiamonds = useMemo(() => {
-    return diamonds.filter((d) => {
+    return activePool.filter((d) => {
       if (d.type !== originType) return false;
       if (selectedShape !== "All" && d.shape.toLowerCase() !== selectedShape.toLowerCase()) return false;
       if (d.price < minPrice || d.price > maxPrice) return false;
@@ -145,6 +208,7 @@ export function LooseDiamondsView({ page, query, mode = "loose" }: LooseDiamonds
       return true;
     });
   }, [
+    activePool,
     originType,
     selectedShape,
     minPrice,
@@ -708,10 +772,19 @@ export function LooseDiamondsView({ page, query, mode = "loose" }: LooseDiamonds
         <div className="ds-results-controls-bar">
           <div className="ds-results-count-box">
             <h2 className="ds-results-count-title">
-              {sortedDiamonds.length} DIAMONDS FOUND
+              {isLoadingLive
+                ? "FETCHING LIVE DIAMONDS..."
+                : `${sortedDiamonds.length} DIAMONDS SHOWN`}
+              {!isLoadingLive && liveSource === "nivoda" && totalAvailable > sortedDiamonds.length && (
+                <span style={{ fontSize: "0.72em", fontWeight: 400, marginLeft: 10, opacity: 0.78 }}>
+                  ({totalAvailable.toLocaleString()} live via Nivoda {liveEnv === "staging" ? "Staging" : "Feed"})
+                </span>
+              )}
             </h2>
             <p className="ds-results-count-sub">
-              Results update automatically when you change filters.
+              {liveSource === "nivoda"
+                ? "Live certified GIA & IGI inventory automatically synced from Nivoda."
+                : "Results update automatically when you change filters."}
             </p>
           </div>
 
@@ -1118,49 +1191,49 @@ export function LooseDiamondsView({ page, query, mode = "loose" }: LooseDiamonds
                   <tr>
                     <td className="ds-matrix-prop">Carat Weight</td>
                     {compareList.map((id) => {
-                      const s = getDiamond(id);
+                      const s = resolveDiamond(id);
                       return <td key={id}><strong>{s.carat.toFixed(2)} ct</strong></td>;
                     })}
                   </tr>
                   <tr>
                     <td className="ds-matrix-prop">Colour Grade</td>
                     {compareList.map((id) => {
-                      const s = getDiamond(id);
+                      const s = resolveDiamond(id);
                       return <td key={id}><strong>{s.colour}</strong></td>;
                     })}
                   </tr>
                   <tr>
                     <td className="ds-matrix-prop">Clarity Grade</td>
                     {compareList.map((id) => {
-                      const s = getDiamond(id);
+                      const s = resolveDiamond(id);
                       return <td key={id}><strong>{s.clarity}</strong></td>;
                     })}
                   </tr>
                   <tr>
                     <td className="ds-matrix-prop">Cut Grade</td>
                     {compareList.map((id) => {
-                      const s = getDiamond(id);
+                      const s = resolveDiamond(id);
                       return <td key={id}><span>{s.cut}</span></td>;
                     })}
                   </tr>
                   <tr>
                     <td className="ds-matrix-prop">Laboratory Certification</td>
                     {compareList.map((id) => {
-                      const s = getDiamond(id);
+                      const s = resolveDiamond(id);
                       return <td key={id}><span className="ds-lab-pill">{s.certificate}</span></td>;
                     })}
                   </tr>
                   <tr>
                     <td className="ds-matrix-prop">Polish / Symmetry</td>
                     {compareList.map((id) => {
-                      const s = getDiamond(id);
+                      const s = resolveDiamond(id);
                       return <td key={id}>{s.polish || "Excellent"} / {s.symmetry || "Excellent"}</td>;
                     })}
                   </tr>
                   <tr>
                     <td className="ds-matrix-prop">Fluorescence</td>
                     {compareList.map((id) => {
-                      const s = getDiamond(id);
+                      const s = resolveDiamond(id);
                       return <td key={id}>{s.fluorescence || "None"}</td>;
                     })}
                   </tr>

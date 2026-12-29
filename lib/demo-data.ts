@@ -70,6 +70,12 @@ export type Diamond = {
   girdle?: string;
   status?: "available" | "reserved" | "sold";
   reservedUntil?: string;
+  image?: string | null;
+  video?: string | null;
+  certificateUrl?: string | null;
+  source?: "nivoda" | "maison";
+  nivodaOfferId?: string;
+  availability?: string;
 };
 
 export const products: Product[] = [

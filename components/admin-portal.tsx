@@ -313,8 +313,180 @@ function statefulName(product: AdminProduct) { return !product.name.startsWith("
 
 function DiamondsView() {
   const [type, setType] = useState("All");
-  const list = storefrontDiamonds.filter((d) => type === "All" || d.type === type);
-  return <><div className="admin-toolbar"><div className="admin-segment">{["All", "Natural", "Lab-grown"].map((item) => <button className={type === item ? "active" : ""} key={item} onClick={() => setType(item)}>{item}</button>)}</div><button className="admin-primary" onClick={() => toast.success("Live GIA/IGI supplier feed ready for sync")}><Plus />Import inventory</button></div><section className="admin-card"><Table className="admin-table"><TableHeader><TableRow><TableHead>Reference</TableHead><TableHead>Type</TableHead><TableHead>Shape</TableHead><TableHead>Carat</TableHead><TableHead>Colour</TableHead><TableHead>Clarity</TableHead><TableHead>Cut</TableHead><TableHead>Retail Price</TableHead><TableHead>Availability</TableHead></TableRow></TableHeader><TableBody>{list.map((diamond) => <TableRow key={diamond.id}><TableCell><strong>{diamond.id}</strong></TableCell><TableCell>{diamond.type}</TableCell><TableCell>{diamond.shape}</TableCell><TableCell>{diamond.carat.toFixed(2)}</TableCell><TableCell>{diamond.colour}</TableCell><TableCell>{diamond.clarity}</TableCell><TableCell>{diamond.cut}</TableCell><TableCell>{money(diamond.price)}</TableCell><TableCell><StatusBadge value="Active" /></TableCell></TableRow>)}</TableBody></Table></section><div className="admin-callout"><Sparkles /><div><strong>Live GIA / IGI Inventory Connector</strong><p>Connect your supplier CSV or RapNet/VDB API credentials in Settings to automate hourly stock sync and certificate imports.</p></div></div></>;
+  const [liveDiamonds, setLiveDiamonds] = useState(storefrontDiamonds);
+  const [syncing, setSyncing] = useState(false);
+  const [status, setStatus] = useState<{
+    connected: boolean;
+    environment: string;
+    naturalCount: number;
+    labGrownCount: number;
+    gemstonesConnected: boolean;
+    markupPercent: number;
+    endpoint: string;
+  } | null>(null);
+
+  useEffect(() => {
+    fetch("/api/diamonds/sync")
+      .then((r) => (r.ok ? (r.json() as Promise<NonNullable<typeof status>>) : null))
+      .then((d) => {
+        if (d) setStatus(d);
+      })
+      .catch(() => {});
+
+    fetch("/api/diamonds?type=Natural&limit=25")
+      .then((r) => (r.ok ? (r.json() as Promise<{ diamonds?: typeof storefrontDiamonds }>) : null))
+      .then((d) => {
+        if (Array.isArray(d?.diamonds) && d.diamonds.length > 0) {
+          setLiveDiamonds(d.diamonds);
+        }
+      })
+      .catch(() => {});
+  }, []);
+
+  const handleSyncNow = async () => {
+    setSyncing(true);
+    try {
+      const res = await fetch("/api/diamonds/sync", { method: "POST" });
+      const data = (await res.json()) as {
+        success?: boolean;
+        error?: string;
+        telemetry?: { totalDiamonds: number; environment: string };
+      };
+      if (res.ok && data.success && data.telemetry) {
+        toast.success("Nivoda live inventory synced", {
+          description: `${data.telemetry.totalDiamonds} stones refreshed (${data.telemetry.environment})`,
+        });
+        const listRes = await fetch(`/api/diamonds?type=${type === "Lab-grown" ? "Lab-grown" : "Natural"}&limit=30`);
+        if (listRes.ok) {
+          const listData = (await listRes.json()) as { diamonds?: typeof storefrontDiamonds };
+          if (Array.isArray(listData.diamonds) && listData.diamonds.length > 0) {
+            setLiveDiamonds(listData.diamonds);
+          }
+        }
+      } else {
+        toast.error("Sync failed", { description: data.error || "Could not reach Nivoda" });
+      }
+    } catch {
+      toast.error("Sync failed", { description: "Network error contacting Nivoda" });
+    } finally {
+      setSyncing(false);
+    }
+  };
+
+  const handleSwitchType = (item: string) => {
+    setType(item);
+    const queryType = item === "Lab-grown" ? "Lab-grown" : "Natural";
+    fetch(`/api/diamonds?type=${queryType}&limit=25`)
+      .then((r) => (r.ok ? (r.json() as Promise<{ diamonds?: typeof storefrontDiamonds }>) : null))
+      .then((d) => {
+        if (Array.isArray(d?.diamonds) && d.diamonds.length > 0) {
+          setLiveDiamonds(d.diamonds);
+        }
+      })
+      .catch(() => {});
+  };
+
+  const list = liveDiamonds.filter((d) => type === "All" || d.type === type);
+
+  return (
+    <>
+      <div className="admin-metrics">
+        <Metric
+          label="Nivoda Feed"
+          value={status ? (status.connected ? `Live (${status.environment})` : "Offline") : "Checking..."}
+          note={status?.gemstonesConnected ? "Diamonds + Gemstones API active" : "GraphQL API connector"}
+          icon={Sparkles}
+        />
+        <Metric
+          label="Natural Pool"
+          value={status ? status.naturalCount.toLocaleString() : "—"}
+          note="GIA & IGI certified natural stones"
+          icon={Diamond}
+        />
+        <Metric
+          label="Lab-Grown Pool"
+          value={status ? status.labGrownCount.toLocaleString() : "—"}
+          note="GIA & IGI certified lab stones"
+          icon={Gem}
+        />
+        <Metric
+          label="Retail Markup"
+          value={status ? `+${status.markupPercent}%` : "+35%"}
+          note="Auto GBP conversion & margin"
+          icon={CircleDollarSign}
+        />
+      </div>
+
+      <div className="admin-toolbar">
+        <div className="admin-segment">
+          {["All", "Natural", "Lab-grown"].map((item) => (
+            <button
+              className={type === item ? "active" : ""}
+              key={item}
+              onClick={() => handleSwitchType(item)}
+            >
+              {item}
+            </button>
+          ))}
+        </div>
+        <button className="admin-primary" onClick={handleSyncNow} disabled={syncing}>
+          <Plus />
+          {syncing ? "Syncing Nivoda..." : "Sync Live Nivoda Feed"}
+        </button>
+      </div>
+
+      <section className="admin-card">
+        <Table className="admin-table">
+          <TableHeader>
+            <TableRow>
+              <TableHead>Reference</TableHead>
+              <TableHead>Type</TableHead>
+              <TableHead>Shape</TableHead>
+              <TableHead>Carat</TableHead>
+              <TableHead>Colour</TableHead>
+              <TableHead>Clarity</TableHead>
+              <TableHead>Cut</TableHead>
+              <TableHead>Lab</TableHead>
+              <TableHead>Retail Price</TableHead>
+              <TableHead>Availability</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {list.map((diamond) => (
+              <TableRow key={diamond.id}>
+                <TableCell>
+                  <strong>{diamond.reportNumber || diamond.id.slice(0, 14)}</strong>
+                </TableCell>
+                <TableCell>{diamond.type}</TableCell>
+                <TableCell>{diamond.shape}</TableCell>
+                <TableCell>{diamond.carat.toFixed(2)}</TableCell>
+                <TableCell>{diamond.colour}</TableCell>
+                <TableCell>{diamond.clarity}</TableCell>
+                <TableCell>{diamond.cut}</TableCell>
+                <TableCell>{diamond.certificate}</TableCell>
+                <TableCell>{money(diamond.price)}</TableCell>
+                <TableCell>
+                  <StatusBadge value={diamond.availability === "AVAILABLE" || !diamond.availability ? "Active" : diamond.availability} />
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      </section>
+
+      <div className="admin-callout">
+        <Sparkles />
+        <div>
+          <strong>Nivoda GraphQL API Connected ({status?.environment || "staging"})</strong>
+          <p>
+            Automatically fetching live GIA &amp; IGI diamonds from {status?.endpoint || "Nivoda GraphQL"}. To switch from Staging to Production, update{" "}
+            <code>NIVODA_API_URL</code>, <code>NIVODA_USERNAME</code>, and <code>NIVODA_PASSWORD</code> in Coolify environment variables once{" "}
+            <code>tech@nivoda.com</code> enables production access.
+          </p>
+        </div>
+      </div>
+    </>
+  );
 }
 
 function SimpleRecords({ kind, state, setState }: { kind: "appointments" | "enquiries" | "journal"; state: AdminState; setState: React.Dispatch<React.SetStateAction<AdminState>> }) {
@@ -330,7 +502,7 @@ function ClientsView({ state }: { state: AdminState }) {
 
 function SettingsView({ state, setState }: { state: AdminState; setState: React.Dispatch<React.SetStateAction<AdminState>> }) {
   const settings = state.settings; const update = (patch: Partial<AdminState["settings"]>) => setState((current) => ({ ...current, settings: { ...current.settings, ...patch } }));
-  return <div className="settings-grid"><section className="admin-card settings-panel"><p>Store controls</p><h2>Commerce availability</h2><label className="setting-row"><span><strong>Storefront ordering</strong><small>Allow customers to begin checkout</small></span><Switch checked={settings.storeOpen} onCheckedChange={(storeOpen) => update({ storeOpen })} /></label><label className="setting-row"><span><strong>Appointment requests</strong><small>Show booking availability</small></span><Switch checked={settings.appointmentsOpen} onCheckedChange={(appointmentsOpen) => update({ appointmentsOpen })} /></label><label className="setting-field">Display currency<select value={settings.currency} onChange={(e) => update({ currency: e.target.value })}><option>GBP</option><option>USD</option><option>AED</option><option>EUR</option></select></label><label className="setting-field">Low-stock alert at<input type="number" value={settings.lowStock} onChange={(e) => update({ lowStock: Number(e.target.value) })} /></label></section><section className="admin-card settings-panel"><p>Storefront message</p><h2>Announcement bar</h2><label className="setting-field">Current message<textarea value={settings.announcement} onChange={(e) => update({ announcement: e.target.value })} /></label><button className="admin-primary" onClick={() => toast.success("Sample settings saved locally")}>Save settings</button></section><section className="admin-card settings-panel"><p>Production connections</p><h2>Integration readiness</h2>{["Payment provider", "Email delivery", "Shipping & tax", "Diamond inventory", "Media storage", "Analytics"].map((item) => <div className="integration-row" key={item}><span>{item}</span><StatusBadge value="Awaiting credentials" /></div>)}</section><section className="admin-card settings-panel danger-panel"><p>Demo data</p><h2>Reset this control centre</h2><p>Restore all sample products, orders, requests and settings to their original state.</p><button className="admin-secondary" onClick={() => { localStorage.removeItem("mah-admin-demo"); location.reload(); }}>Reset sample data</button></section></div>;
+  return <div className="settings-grid"><section className="admin-card settings-panel"><p>Store controls</p><h2>Commerce availability</h2><label className="setting-row"><span><strong>Storefront ordering</strong><small>Allow customers to begin checkout</small></span><Switch checked={settings.storeOpen} onCheckedChange={(storeOpen) => update({ storeOpen })} /></label><label className="setting-row"><span><strong>Appointment requests</strong><small>Show booking availability</small></span><Switch checked={settings.appointmentsOpen} onCheckedChange={(appointmentsOpen) => update({ appointmentsOpen })} /></label><label className="setting-field">Display currency<select value={settings.currency} onChange={(e) => update({ currency: e.target.value })}><option>GBP</option><option>USD</option><option>AED</option><option>EUR</option></select></label><label className="setting-field">Low-stock alert at<input type="number" value={settings.lowStock} onChange={(e) => update({ lowStock: Number(e.target.value) })} /></label></section><section className="admin-card settings-panel"><p>Storefront message</p><h2>Announcement bar</h2><label className="setting-field">Current message<textarea value={settings.announcement} onChange={(e) => update({ announcement: e.target.value })} /></label><button className="admin-primary" onClick={() => toast.success("Sample settings saved locally")}>Save settings</button></section><section className="admin-card settings-panel"><p>Production connections</p><h2>Integration readiness</h2>{[["Diamond inventory (Nivoda GraphQL)", "Active"], ["Payment provider (Stripe)", "Awaiting credentials"], ["Email delivery (SMTP)", "Awaiting credentials"], ["Shipping & tax", "Awaiting credentials"], ["Media storage", "Awaiting credentials"], ["Analytics", "Awaiting credentials"]].map(([item, statusText]) => <div className="integration-row" key={item}><span>{item}</span><StatusBadge value={statusText} /></div>)}</section><section className="admin-card settings-panel danger-panel"><p>Demo data</p><h2>Reset this control centre</h2><p>Restore all sample products, orders, requests and settings to their original state.</p><button className="admin-secondary" onClick={() => { localStorage.removeItem("mah-admin-demo"); location.reload(); }}>Reset sample data</button></section></div>;
 }
 
 function OrdersView({ state, setState }: { state: AdminState; setState: React.Dispatch<React.SetStateAction<AdminState>> }) {

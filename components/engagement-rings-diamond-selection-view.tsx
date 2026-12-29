@@ -92,9 +92,50 @@ export function EngagementRingsDiamondSelectionView({ page, query }: EngagementR
   const [isGiaModalOpen, setIsGiaModalOpen] = useState<boolean>(false);
   const [isRequestDiamondModalOpen, setIsRequestDiamondModalOpen] = useState<boolean>(false);
 
+  // 7. Live Nivoda Diamond Feed
+  const [liveDiamonds, setLiveDiamonds] = useState<Diamond[]>([]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    const timer = window.setTimeout(async () => {
+      try {
+        const params = new URLSearchParams({
+          type: activeType,
+          shape: selectedShape === "all" ? "All" : selectedShape,
+          minCarat: String(minCarat),
+          maxCarat: String(maxCarat),
+          minPrice: String(minPrice),
+          maxPrice: String(maxPrice),
+          limit: "40",
+        });
+        const res = await fetch(`/api/diamonds?${params.toString()}`, {
+          signal: controller.signal,
+        });
+        if (res.ok) {
+          const data = (await res.json()) as { diamonds?: Diamond[] };
+          if (Array.isArray(data.diamonds) && data.diamonds.length > 0) {
+            setLiveDiamonds(data.diamonds);
+            setActiveDossierDiamondId(data.diamonds[0].id);
+          }
+        }
+      } catch {
+        // fallback to curated reserve
+      }
+    }, 220);
+    return () => {
+      window.clearTimeout(timer);
+      controller.abort();
+    };
+  }, [activeType, selectedShape, minCarat, maxCarat, minPrice, maxPrice]);
+
+  const activePool = useMemo(
+    () => (liveDiamonds.length > 0 ? liveDiamonds : diamonds),
+    [liveDiamonds]
+  );
+
   // Filter diamonds by active setting compatibility + filters
   const filteredDiamonds = useMemo(() => {
-    return diamonds.filter((diamond) => {
+    return activePool.filter((diamond) => {
       // Provenance
       if (diamond.type !== activeType) return false;
 
@@ -133,6 +174,7 @@ export function EngagementRingsDiamondSelectionView({ page, query }: EngagementR
       return true;
     });
   }, [
+    activePool,
     activeType,
     selectedShape,
     minPrice,
@@ -160,13 +202,13 @@ export function EngagementRingsDiamondSelectionView({ page, query }: EngagementR
 
   // Resolved Active Dossier Diamond
   const activeDossierDiamond = useMemo(() => {
-    return diamonds.find((d) => d.id === activeDossierDiamondId) || sortedDiamonds[0] || diamonds[0];
-  }, [activeDossierDiamondId, sortedDiamonds]);
+    return activePool.find((d) => d.id === activeDossierDiamondId) || sortedDiamonds[0] || activePool[0];
+  }, [activePool, activeDossierDiamondId, sortedDiamonds]);
 
   // Resolved Compared Diamonds
   const comparedDiamonds = useMemo(() => {
-    return comparedDiamondIds.map((id) => diamonds.find((d) => d.id === id)).filter(Boolean) as Diamond[];
-  }, [comparedDiamondIds]);
+    return comparedDiamondIds.map((id) => activePool.find((d) => d.id === id) || diamonds.find((d) => d.id === id)).filter(Boolean) as Diamond[];
+  }, [activePool, comparedDiamondIds]);
 
   // Comparison Handlers
   const toggleCompareDiamond = (id: string) => {

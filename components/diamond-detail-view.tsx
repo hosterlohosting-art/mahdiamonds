@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useState, useMemo, useRef } from "react";
+import { useState, useMemo, useRef, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import {
   ArrowLeft,
@@ -43,10 +43,37 @@ export function DiamondDetailView({ diamondId, page, query }: DiamondDetailViewP
   const store = useDemoStore();
   const router = useRouter();
 
-  // Selected Diamond
-  const diamond = useMemo(() => {
-    return getDiamond(diamondId);
+  // Selected Diamond (auto-fetches live Nivoda stone when ID starts with NIV-)
+  const [liveDiamond, setLiveDiamond] = useState<Diamond | null>(null);
+  const [isLoadingLive, setIsLoadingLive] = useState<boolean>(Boolean(diamondId?.startsWith("NIV-")));
+
+  useEffect(() => {
+    if (!diamondId || !diamondId.startsWith("NIV-")) {
+      setLiveDiamond(null);
+      setIsLoadingLive(false);
+      return;
+    }
+    let cancelled = false;
+    setIsLoadingLive(true);
+    fetch(`/api/diamonds/${encodeURIComponent(diamondId)}`)
+      .then((res) => (res.ok ? (res.json() as Promise<{ diamond?: Diamond }>) : null))
+      .then((data) => {
+        if (!cancelled && data?.diamond) {
+          setLiveDiamond(data.diamond);
+        }
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (!cancelled) setIsLoadingLive(false);
+      });
+    return () => {
+      cancelled = true;
+    };
   }, [diamondId]);
+
+  const diamond = useMemo(() => {
+    return liveDiamond || getDiamond(diamondId);
+  }, [liveDiamond, diamondId]);
 
   // Wishlist state
   const isSavedInWishlist = store.wishlist.includes(diamond.id);
@@ -73,13 +100,13 @@ export function DiamondDetailView({ diamondId, page, query }: DiamondDetailViewP
     Heart: "/images/shapes/heart.png",
   };
 
-  const primaryShapeImg = shapeImageMap[diamond.shape] || "/images/shapes/round.png";
+  const primaryShapeImg = diamond.image || shapeImageMap[diamond.shape] || "/images/shapes/round.png";
 
   const mediaViews = [
-    { label: "Top Table", image: primaryShapeImg },
-    { label: "Side Profile", image: "/images/journal-diamonds.jpg" },
+    { label: diamond.image ? "Live Stone Photo" : "Top Table", image: primaryShapeImg },
+    { label: "Shape Profile", image: shapeImageMap[diamond.shape] || "/images/shapes/round.png" },
     { label: "3/4 Angle", image: "/images/mah-hero-concept.png" },
-    { label: "Culet View", image: primaryShapeImg },
+    { label: "Atelier View", image: "/images/journal-diamonds.jpg" },
   ];
 
   // Calculated Dimensions based on Carat
@@ -209,27 +236,42 @@ export function DiamondDetailView({ diamondId, page, query }: DiamondDetailViewP
               onMouseUp={handleMouseUp}
               onMouseLeave={handleMouseUp}
             >
-              <div
-                className="d-diamond-render-wrap"
-                style={{
-                  transform:
-                    mediaMode === "360"
-                      ? `rotateY(${rotationAngle}deg) rotateZ(${rotationAngle * 0.1}deg)`
-                      : "none",
-                }}
-              >
-                <Image
-                  src={mediaViews[activeMediaIndex].image}
-                  alt={`${diamond.carat}ct ${diamond.shape} Diamond`}
-                  fill
-                  priority
-                  className="d-stage-diamond-img"
+              {mediaMode === "360" && diamond.video ? (
+                <iframe
+                  src={diamond.video}
+                  title={`360° video of ${diamond.carat}ct ${diamond.shape} diamond`}
+                  style={{ width: "100%", height: "100%", border: 0, background: "#fff" }}
+                  allow="autoplay; fullscreen"
                 />
-              </div>
+              ) : (
+                <div
+                  className="d-diamond-render-wrap"
+                  style={{
+                    transform:
+                      mediaMode === "360"
+                        ? `rotateY(${rotationAngle}deg) rotateZ(${rotationAngle * 0.1}deg)`
+                        : "none",
+                  }}
+                >
+                  <Image
+                    src={mediaViews[activeMediaIndex].image}
+                    alt={`${diamond.carat}ct ${diamond.shape} Diamond`}
+                    fill
+                    priority
+                    unoptimized={mediaViews[activeMediaIndex].image.startsWith("http")}
+                    className="d-stage-diamond-img"
+                  />
+                </div>
+              )}
 
-              {mediaMode === "360" && (
+              {mediaMode === "360" && !diamond.video && (
                 <div className="d-drag-hint">
                   <span>Drag horizontally to rotate 360° optical scintillation</span>
+                </div>
+              )}
+              {isLoadingLive && (
+                <div className="d-drag-hint">
+                  <span>Verifying live availability from Nivoda...</span>
                 </div>
               )}
             </div>
