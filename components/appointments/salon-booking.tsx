@@ -34,6 +34,11 @@ export type ConsultationSubject =
   | "Diamonds"
   | "Jewellery"
   | "MAH Bespoke"
+  | "Collection (30 min)"
+  | "Aftercare: Resize (30 min)"
+  | "Aftercare: Engraving (30 min)"
+  | "Aftercare: Complimentary Clean (30 min)"
+  | "Aftercare: Annual Service (30 min)"
   | "Other";
 
 const CONSULTATION_TYPES_CONFIG: {
@@ -44,14 +49,14 @@ const CONSULTATION_TYPES_CONFIG: {
 }[] = [
   {
     id: "In Person",
-    title: "In Person",
-    description: "Meet with an MAH expert for a dedicated consultation.",
+    title: "In Person (Mayfair & Hatton Garden)",
+    description: "Meet with an MAH diamond specialist at our Mayfair Flagship or Hatton Garden Atelier.",
     icon: Building2,
   },
   {
     id: "Online Consultation",
-    title: "Online Consultation",
-    description: "A virtual consultation from wherever you are.",
+    title: "Virtual Video Consultation",
+    description: "A dedicated HD video consultation with live diamond loupe viewing from anywhere.",
     icon: Video,
   },
 ];
@@ -62,6 +67,11 @@ const CONSULTATION_SUBJECTS_CONFIG: ConsultationSubject[] = [
   "Diamonds",
   "Jewellery",
   "MAH Bespoke",
+  "Collection (30 min)",
+  "Aftercare: Resize (30 min)",
+  "Aftercare: Engraving (30 min)",
+  "Aftercare: Complimentary Clean (30 min)",
+  "Aftercare: Annual Service (30 min)",
   "Other",
 ];
 

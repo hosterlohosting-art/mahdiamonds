@@ -63,6 +63,7 @@ type DemoStore = {
   ) => void;
   removeBag: (key: string) => void;
   setQuantity: (key: string, quantity: number) => void;
+  updateBagItemSize: (key: string, size: string) => void;
   toggleWishlist: (id: string) => void;
   updateRing: (patch: Partial<RingConfig>) => void;
   placeOrder: (customId?: string) => string;
@@ -162,6 +163,7 @@ export function DemoStoreProvider({ children }: { children: React.ReactNode }) {
     },
     removeBag: (key) => setBag((current) => current.filter((item) => item.key !== key)),
     setQuantity: (key, quantity) => setBag((current) => quantity < 1 ? current.filter((item) => item.key !== key) : current.map((item) => item.key === key ? { ...item, quantity } : item)),
+    updateBagItemSize: (key, size) => setBag((current) => current.map((item) => item.key === key ? { ...item, size, detail: item.detail.replace(/Size\s+[^·|]+/i, `Size ${size} `) } : item)),
     toggleWishlist: (id) => setWishlist((current) => current.includes(id) ? current.filter((item) => item !== id) : [...current, id]),
     updateRing: (patch) => setRing((current) => ({ ...current, ...patch })),
     placeOrder: (customId?: string) => { const id = customId || `MAH-DEMO-${Math.floor(100000 + Math.random() * 900000)}`; setLastOrder(id); setBag([]); return id; },

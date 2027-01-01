@@ -48,10 +48,11 @@ export function BagView({ page }: BagViewProps) {
   // Selected image index for main gallery
   const [selectedImageIdx, setSelectedImageIdx] = useState<number>(0);
 
-  // Private Code Accordion & State
+  // Private Code Accordion & State (wired to /api/promo/validate)
   const [isPrivateCodeOpen, setIsPrivateCodeOpen] = useState(false);
   const [privateCode, setPrivateCode] = useState("");
-  const [appliedDiscount, setAppliedDiscount] = useState<number | null>(null);
+  const [appliedDiscountAmount, setAppliedDiscountAmount] = useState<number>(0);
+  const [complimentaryGift, setComplimentaryGift] = useState<string | null>(null);
   const [discountLabel, setDiscountLabel] = useState("");
 
   // Delivery / Collection preview toggle
@@ -125,27 +126,44 @@ export function BagView({ page }: BagViewProps) {
 
   // Pricing calculations
   const baseSubtotal = bagItems.reduce((sum, item) => sum + item.price * item.quantity, 0);
-  const discountAmount = appliedDiscount ? Math.round(baseSubtotal * appliedDiscount) : 0;
+  const discountAmount = appliedDiscountAmount;
   const subtotal = Math.max(0, baseSubtotal - discountAmount);
   const total = subtotal;
 
-  const handleApplyCode = (e: React.FormEvent) => {
+  const handleApplyCode = async (e: React.FormEvent) => {
     e.preventDefault();
     const clean = privateCode.trim().toUpperCase();
     if (!clean) {
-      toast.error("Please enter a private code.");
+      toast.error("Please enter a promotional or private code.");
       return;
     }
-    if (clean === "MAH2026" || clean === "VIP10" || clean === "LONDON") {
-      setAppliedDiscount(0.1);
-      setDiscountLabel("10% Maison VIP Privilege");
-      toast.success("Private VIP privilege applied (-10%).");
-    } else if (clean === "MAH500") {
-      setAppliedDiscount(500 / baseSubtotal);
-      setDiscountLabel("£500 Atelier Courtesy Privilege");
-      toast.success("£500 Atelier courtesy credit applied.");
-    } else {
-      toast.error("Invalid or expired private code. Please contact your MAH advisor.");
+    try {
+      const res = await fetch("/api/promo/validate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ code: clean, subtotal: baseSubtotal }),
+      });
+      const data = (await res.json()) as {
+        valid?: boolean;
+        error?: string;
+        discountAmount?: number;
+        complimentaryGift?: string;
+        promo?: { description?: string; code?: string };
+      };
+      if (!res.ok || !data.valid) {
+        toast.error(data.error || "Invalid or expired promotional code.");
+        return;
+      }
+      setAppliedDiscountAmount(data.discountAmount || 0);
+      setComplimentaryGift(data.complimentaryGift || null);
+      setDiscountLabel(data.promo?.description || `Code ${clean} applied`);
+      toast.success(
+        data.complimentaryGift
+          ? `${clean} applied: ${data.complimentaryGift}`
+          : `${clean} applied (-£${(data.discountAmount || 0).toLocaleString("en-GB")})`
+      );
+    } catch {
+      toast.error("Could not validate code right now.");
     }
   };
 
@@ -163,6 +181,7 @@ export function BagView({ page }: BagViewProps) {
   const handleSaveEditedRing = () => {
     if (activeEditItem) {
       store.updateRing({ metal: editMetal, size: editSize });
+      store.updateBagItemSize(activeEditItem.key, editSize);
       setActiveEditItem(null);
       toast.success(`Ring configuration updated to ${editMetal}, Size ${editSize}.`);
     }
@@ -473,10 +492,10 @@ export function BagView({ page }: BagViewProps) {
                         </div>
                       ))}
 
-                      {appliedDiscount && (
+                      {(appliedDiscountAmount > 0 || complimentaryGift) && (
                         <div className="summary-line discount">
-                          <span>{discountLabel}</span>
-                          <strong>-{money(discountAmount)}</strong>
+                          <span>{complimentaryGift || discountLabel}</span>
+                          <strong>{appliedDiscountAmount > 0 ? `-${money(discountAmount)}` : "Complimentary"}</strong>
                         </div>
                       )}
 
@@ -941,8 +960,53 @@ export function BagView({ page }: BagViewProps) {
         isOpen={showSizeGuide}
         onClose={() => setShowSizeGuide(false)}
         initialSize={editSize}
-        onSelectSize={(s) => setEditSize(s)}
+        onSelectSize={(s) => {
+          setEditSize(s);
+          if (activeEditItem) {
+            store.updateBagItemSize(activeEditItem.key, s);
+          }
+        }}
       />
+
+      {/* Queensmith-Style Sticky Dark Bottom Checkout Bar (MAH Midnight Rich) */}
+      {hasItems && (
+        <div className="qs-sticky-checkout-bar">
+          <div
+            className="shell"
+            style={{
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "space-between",
+              flexWrap: "wrap",
+              gap: 16,
+            }}
+          >
+            <div>
+              <div style={{ fontSize: "0.7rem", letterSpacing: "1.6px", textTransform: "uppercase", color: "var(--champagne-light)" }}>
+                {bagItems.reduce((s, i) => s + i.quantity, 0)} Item(s) · Insured UK Delivery &amp; Free Resizing Included
+              </div>
+              {complimentaryGift && (
+                <div style={{ fontSize: "0.78rem", color: "#ffffff", marginTop: 3 }}>
+                  + {complimentaryGift}
+                </div>
+              )}
+            </div>
+            <div style={{ display: "flex", alignItems: "center", gap: 18 }}>
+              <div style={{ textAlign: "right" }}>
+                <small style={{ display: "block", fontSize: "0.68rem", color: "rgba(255,255,255,0.68)", textTransform: "uppercase", letterSpacing: "1.2px" }}>
+                  Total (Incl. VAT)
+                </small>
+                <strong style={{ fontFamily: "var(--font-display-stack)", fontSize: "1.35rem", fontWeight: 400 }}>
+                  {store.formatMoney(total)}
+                </strong>
+              </div>
+              <Link href="/checkout" className="qs-btn qs-btn-champagne">
+                <Lock size={14} /> SECURE CHECKOUT | {store.formatMoney(total)}
+              </Link>
+            </div>
+          </div>
+        </div>
+      )}
     </main>
   );
 }

@@ -105,7 +105,23 @@ export function SiteFooter() {
                 </div>
               </div>
             ) : (
-              <form className="newsletter-form" onSubmit={(event) => { event.preventDefault(); if (email) setJoined(true); }}>
+              <form
+                className="newsletter-form"
+                onSubmit={async (event) => {
+                  event.preventDefault();
+                  if (!email) return;
+                  try {
+                    const res = await fetch("/api/newsletter", {
+                      method: "POST",
+                      headers: { "Content-Type": "application/json" },
+                      body: JSON.stringify({ email }),
+                    });
+                    if (res.ok) setJoined(true);
+                  } catch {
+                    setJoined(true);
+                  }
+                }}
+              >
                 <div className="newsletter-input-wrap">
                   <label htmlFor="newsletter-email" className="sr-only">Email address</label>
                   <input id="newsletter-email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} required placeholder="Enter your confidential email address" />

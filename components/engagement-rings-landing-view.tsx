@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
 import {
   ArrowRight,
   ChevronDown,
@@ -127,8 +127,17 @@ export function EngagementRingsLandingView({ page, query }: EngagementRingsLandi
     price: true,
   });
 
-  // Per-card metal swatch selection overrides (e.g. { "ER-010": "18k Yellow Gold" })
+  // Per-card metal swatch selection & hover preview overrides
   const [cardMetals, setCardMetals] = useState<Record<string, string>>({});
+  const [hoveredCardMetals, setHoveredCardMetals] = useState<Record<string, string | null>>({});
+
+  const getMetalFilter = (metal: string) => {
+    const m = metal.toLowerCase();
+    if (m.includes("platinum")) return "saturate(0.06) brightness(1.06) contrast(1.04)";
+    if (m.includes("white gold")) return "saturate(0.03) brightness(1.09) contrast(1.03)";
+    if (m.includes("rose gold")) return "hue-rotate(-24deg) saturate(1.18) brightness(0.99)";
+    return "saturate(1.06) contrast(1.02)";
+  };
 
   // Modals
   const [isSizeGuideOpen, setIsSizeGuideOpen] = useState(false);
@@ -141,10 +150,30 @@ export function EngagementRingsLandingView({ page, query }: EngagementRingsLandi
     setOpenSections((prev) => ({ ...prev, [key]: !prev[key] }));
   };
 
-  // Engagement rings dataset
-  const engagementRings = useMemo(() => {
-    return products.filter((p) => p.category === "engagement");
+  // Engagement rings dataset (hydrates immediately, syncs live with SQLite /api/products)
+  const [liveRings, setLiveRings] = useState<(Product & { quickship?: boolean })[]>(() =>
+    products.filter((p) => p.category === "engagement")
+  );
+  const [quickshipOnly, setQuickshipOnly] = useState<boolean>(query?.quickship === "true");
+
+  useEffect(() => {
+    let active = true;
+    fetch("/api/products?category=engagement")
+      .then((r) => (r.ok ? (r.json() as Promise<{ products?: (Product & { quickship?: boolean })[] }>) : null))
+      .then((data) => {
+        if (active && Array.isArray(data?.products) && data.products.length > 0) {
+          setLiveRings(data.products);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
   }, []);
+
+  const engagementRings = useMemo(() => {
+    return quickshipOnly ? liveRings.filter((p) => p.quickship) : liveRings;
+  }, [liveRings, quickshipOnly]);
 
   // Multi-select toggle helper
   const toggleArrayItem = (list: string[], item: string, setter: (val: string[]) => void) => {
@@ -819,13 +848,14 @@ export function EngagementRingsLandingView({ page, query }: EngagementRingsLandi
                     className={`er-products-grid er-grid-cols-${gridColumns}`}
                   >
                     {sortedProducts.slice(0, displayLimit).map((product) => {
-                      const activeMetal = cardMetals[product.id] || product.metal;
-                      const activeImage =
-                        product.metalImages?.[activeMetal] || product.image;
+                      const selectedMetal = cardMetals[product.id] || product.metal;
+                      const activeMetal = hoveredCardMetals[product.id] || selectedMetal;
+                      const activeImage = product.image;
+                      const metalFilter = getMetalFilter(activeMetal);
                       const isWishlisted = store.wishlist.includes(product.id);
 
                       const incomingDiamondId = typeof query?.diamondId === "string" ? query.diamondId : store.ring.diamondId;
-                      const configureHref = `/engagement-rings/configure?id=${product.id}&metal=${encodeURIComponent(activeMetal)}${incomingDiamondId ? `&diamondId=${incomingDiamondId}` : ""}`;
+                      const configureHref = `/engagement-rings/configure?id=${product.id}&metal=${encodeURIComponent(selectedMetal)}${incomingDiamondId ? `&diamondId=${incomingDiamondId}` : ""}`;
 
                       return (
                         <article
@@ -851,10 +881,14 @@ export function EngagementRingsLandingView({ page, query }: EngagementRingsLandi
                             <div className="er-card-image-wrap">
                               <Image
                                 src={activeImage}
-                                alt={product.name}
+                                alt={`${product.name} in ${activeMetal}`}
                                 fill
                                 sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 25vw"
                                 className="object-contain er-ring-img"
+                                style={{
+                                  filter: metalFilter,
+                                  transition: "filter 240ms cubic-bezier(0.4, 0, 0.2, 1), transform 350ms cubic-bezier(0.4, 0, 0.2, 1)",
+                                }}
                               />
                             </div>
                           </Link>
@@ -878,7 +912,12 @@ export function EngagementRingsLandingView({ page, query }: EngagementRingsLandi
                             </p>
 
                             {/* Metal Swatches Row */}
-                            <div className="er-card-swatches-row">
+                            <div
+                              className="er-card-swatches-row"
+                              onMouseLeave={() =>
+                                setHoveredCardMetals((prev) => ({ ...prev, [product.id]: null }))
+                              }
+                            >
                               {AVAILABLE_METALS.map((metal) => {
                                 const isSelectedMetal = activeMetal.toLowerCase().includes(metal.code.toLowerCase()) || metal.code.toLowerCase().includes(activeMetal.toLowerCase());
                                 return (
@@ -888,6 +927,12 @@ export function EngagementRingsLandingView({ page, query }: EngagementRingsLandi
                                     className={`er-metal-swatch-circle ${isSelectedMetal ? "is-selected" : ""}`}
                                     style={{ backgroundColor: metal.color }}
                                     title={metal.label}
+                                    onMouseEnter={() =>
+                                      setHoveredCardMetals((prev) => ({ ...prev, [product.id]: metal.code }))
+                                    }
+                                    onFocus={() =>
+                                      setHoveredCardMetals((prev) => ({ ...prev, [product.id]: metal.code }))
+                                    }
                                     onClick={() => handleCardMetalChange(product.id, metal.code)}
                                     aria-label={`Select ${metal.label}`}
                                   />

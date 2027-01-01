@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { serverStore } from "@/lib/server-store";
+import { serverStore, type Order } from "@/lib/server-store";
 
 export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
@@ -17,25 +17,29 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
   try {
-    const body: any = await request.json();
-    const clientName = body.clientName || body.customerName || "Private Client";
-    const clientEmail = body.clientEmail || body.email || "client@mahdiamonds.co.uk";
-    const clientPhone = body.clientPhone || body.phone || "";
-    const deliveryType = body.deliveryType || body.deliveryMethod || "insured-courier";
-    const salonLocation = body.salonLocation;
-    const shippingAddress = body.shippingAddress;
-    const packaging = body.packaging;
-    const paymentMethod = body.paymentMethod || "card";
-    const items = body.items;
-    const total = Number(body.total || body.subtotal || 0);
-    const subtotal = Number(body.subtotal || total);
+    const body = (await request.json()) as Record<string, unknown>;
+    const clientName = String(body.clientName || body.customerName || "Private Client");
+    const clientEmail = String(body.clientEmail || body.email || "client@mahdiamonds.co.uk");
+    const clientPhone = String(body.clientPhone || body.phone || "");
+    const deliveryType = (body.deliveryType || body.deliveryMethod || "insured-courier") as Order["deliveryType"];
+    const salonLocation = body.salonLocation as Order["salonLocation"];
+    const shippingAddress = body.shippingAddress as Order["shippingAddress"];
+    const packaging = body.packaging as Partial<Order["packaging"]> | undefined;
+    const paymentMethod = (body.paymentMethod || "card") as Order["paymentMethod"];
+    const items = (body.items || []) as Order["items"];
+    const promoCode = typeof body.promoCode === "string" ? body.promoCode : undefined;
 
-    if (!clientName || !clientEmail || !items || !items.length) {
+    if (!clientName || !clientEmail || !Array.isArray(items) || !items.length) {
       return NextResponse.json(
         { error: "Client details and order items are required." },
         { status: 400 }
       );
     }
+
+    // Revalidate pricing authoritatively on the server
+    const reval = serverStore.revalidateSelection(items, promoCode);
+    const subtotal = reval.authoritativeSubtotal || Number(body.subtotal || body.total || 0);
+    const total = reval.authoritativeTotal || Number(body.total || subtotal);
 
     const order = serverStore.addOrder({
       clientName,
@@ -50,6 +54,9 @@ export async function POST(request: Request) {
         calligraphyGiftCard: packaging?.calligraphyGiftCard || "",
       },
       paymentMethod,
+      promoCode,
+      discountAmount: reval.discountAmount || 0,
+      complimentaryGift: reval.complimentaryGift,
       subtotal,
       vat: 0,
       total,
@@ -69,5 +76,21 @@ export async function POST(request: Request) {
       { error: "Failed to process order. Please try again." },
       { status: 500 }
     );
+  }
+}
+
+export async function PATCH(request: Request) {
+  try {
+    const body = (await request.json()) as { id?: string; status?: Order["status"] };
+    if (!body.id || !body.status) {
+      return NextResponse.json({ error: "Order ID and new status are required." }, { status: 400 });
+    }
+    const updated = serverStore.updateOrderStatus(body.id, body.status);
+    if (!updated) {
+      return NextResponse.json({ error: "Order not found." }, { status: 404 });
+    }
+    return NextResponse.json({ success: true, order: updated });
+  } catch {
+    return NextResponse.json({ error: "Failed to update order status." }, { status: 500 });
   }
 }

@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Cormorant_Garamond, Montserrat, Playfair_Display } from "next/font/google";
+import { Newsreader, Plus_Jakarta_Sans } from "next/font/google";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
 import { DemoStoreProvider } from "@/components/demo-store-provider";
@@ -7,22 +7,16 @@ import { Toaster } from "@/components/ui/sonner";
 import { MaisonStructuredData } from "@/components/json-ld";
 import { MaisonPreviewGate } from "@/components/maison-preview-gate";
 import "./globals.css";
+import "./queensmith-mah.css";
 
-const display = Cormorant_Garamond({
+const display = Newsreader({
   subsets: ["latin"],
   variable: "--font-display",
-  weight: ["300", "400", "500", "600"],
-  style: ["normal", "italic"],
-});
-
-const editorial = Playfair_Display({
-  subsets: ["latin"],
-  variable: "--font-editorial",
   weight: ["400", "500", "600"],
   style: ["normal", "italic"],
 });
 
-const sans = Montserrat({
+const sans = Plus_Jakarta_Sans({
   subsets: ["latin"],
   variable: "--font-sans",
   weight: ["300", "400", "500", "600"],
@@ -31,11 +25,11 @@ const sans = Montserrat({
 export const metadata: Metadata = {
   metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL || "https://mahdiamonds.co.uk"),
   title: {
-    default: "MAH Diamonds | Maison de Haute Joaillerie London",
+    default: "MAH Diamonds | Hatton Garden & Mayfair Fine Jewellers London",
     template: "%s · MAH Diamonds London",
   },
   description:
-    "Parisian poetry, British royal heraldry, and Hatton Garden diamond mastery united in certified milestone engagement rings, bespoke commissions and high jewellery.",
+    "Award-winning London diamond jewellers crafting certified engagement rings, wedding bands, loose natural and lab-grown diamonds, and bespoke fine jewellery.",
   keywords: [
     "diamond engagement rings london",
     "mayfair fine jewellery",
@@ -55,9 +49,9 @@ export const metadata: Metadata = {
     locale: "en_GB",
     url: "https://mahdiamonds.co.uk",
     siteName: "MAH Diamonds London",
-    title: "MAH Diamonds | Maison de Haute Joaillerie London",
+    title: "MAH Diamonds | Hatton Garden & Mayfair Fine Jewellers London",
     description:
-      "Parisian poetry, British royal heraldry, and Hatton Garden diamond mastery united in certified milestone creations.",
+      "Handcrafted certified engagement rings, wedding bands, and loose diamonds in Mayfair & Hatton Garden.",
     images: [
       {
         url: "/images/mah-hero-concept.png",
@@ -69,9 +63,9 @@ export const metadata: Metadata = {
   },
   twitter: {
     card: "summary_large_image",
-    title: "MAH Diamonds | Maison de Haute Joaillerie London",
+    title: "MAH Diamonds | Hatton Garden & Mayfair Fine Jewellers London",
     description:
-      "Parisian poetry, British royal heraldry, and Hatton Garden diamond mastery united in certified milestone creations.",
+      "Handcrafted certified engagement rings, wedding bands, and loose diamonds in Mayfair & Hatton Garden.",
     images: ["/images/mah-hero-concept.png"],
   },
 };
@@ -83,7 +77,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
         <link
-          href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:ital,opsz,wght@0,6..96,400;0,6..96,500;1,6..96,400&family=Cormorant+Garamond:ital,wght@0,300;0,400;0,500;0,600;1,300;1,400;1,500&family=Montserrat:ital,wght@0,200;0,300;0,400;0,500;0,600;0,700;1,300;1,400&family=Playfair+Display:ital,wght@0,400;0,500;0,600;1,400;1,500&display=swap"
+          href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,400&family=Plus+Jakarta+Sans:wght@300;400;500;600&display=swap"
           rel="stylesheet"
         />
         <link rel="stylesheet" href="https://use.typekit.net/eqs8npe.css" />
@@ -91,14 +85,16 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
           dangerouslySetInnerHTML={{
             __html: `
               :root {
-                --font-display-stack: "Cormorant Garamond", "Bodoni Moda", "Didot", "Bodoni MT", "Playfair Display", Georgia, serif;
-                --font-editorial-stack: "Cormorant Garamond", "Bodoni Moda", "Playfair Display", Didot, serif;
-                --font-sans-stack: "Montserrat", "Helvetica Neue", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+                --font-display-stack: "Utopia Std", "Newsreader", "Times New Roman", Georgia, serif;
+                --font-editorial-stack: "Utopia Std", "Newsreader", Georgia, serif;
+                --font-sans-stack: "Sailec", "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif;
                 --font-serif: var(--font-display-stack);
                 --font-sans: var(--font-sans-stack);
               }
               html, body {
-                font-family: "Montserrat", "Helvetica Neue", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif !important;
+                font-family: var(--font-sans-stack) !important;
+                font-size: 15px;
+                line-height: 1.55;
                 -webkit-font-smoothing: antialiased;
                 -moz-osx-font-smoothing: grayscale;
               }
@@ -118,9 +114,9 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
               .qs-atelier-content h3,
               .qs-editorial-feature h2,
               .qs-love-header h2 {
-                font-family: "Cormorant Garamond", "Bodoni Moda", "Didot", "Bodoni MT", "Playfair Display", Georgia, serif !important;
-                font-weight: 300;
-                letter-spacing: 0.025em;
+                font-family: var(--font-display-stack) !important;
+                font-weight: 400;
+                letter-spacing: -0.015em;
               }
               button, input, select, textarea,
               .button,
@@ -131,37 +127,39 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
               .footer-links,
               .font-sans,
               [class*="font-sans"] {
-                font-family: "Montserrat", "Helvetica Neue", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif !important;
+                font-family: var(--font-sans-stack) !important;
               }
               .eyebrow {
-                letter-spacing: 0.28em !important;
-                font-size: 0.65rem !important;
+                letter-spacing: 2px !important;
+                font-size: 0.72rem !important;
                 text-transform: uppercase !important;
                 font-weight: 500 !important;
               }
               .nav-link,
               .desktop-nav a {
-                letter-spacing: 0.18em !important;
-                font-size: 0.72rem !important;
-                text-transform: uppercase !important;
-                font-weight: 400 !important;
-              }
-              .button,
-              .qs-primary-cta {
-                letter-spacing: 0.16em !important;
-                font-size: 0.72rem !important;
+                letter-spacing: 1.5px !important;
+                font-size: 0.68rem !important;
                 text-transform: uppercase !important;
                 font-weight: 500 !important;
               }
+              .button,
+              .qs-primary-cta {
+                letter-spacing: 2px !important;
+                font-size: 0.75rem !important;
+                text-transform: uppercase !important;
+                font-weight: 500 !important;
+                border-radius: 3px !important;
+              }
               .appointment-bar {
-                letter-spacing: 0.16em !important;
+                letter-spacing: 1.5px !important;
                 font-size: 0.65rem !important;
                 text-transform: uppercase !important;
+                font-weight: 500 !important;
               }
               svg:not(.svg-raw),
               .lucide,
               [class*="lucide-"] {
-                stroke-width: 1.15px !important;
+                stroke-width: 1.35px !important;
                 vector-effect: non-scaling-stroke;
               }
             `,
@@ -184,7 +182,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
           }}
         />
       </head>
-      <body className={[display.variable, editorial.variable, sans.variable].join(" ")} suppressHydrationWarning>
+      <body className={[display.variable, sans.variable].join(" ")} suppressHydrationWarning>
         <MaisonStructuredData />
         <MaisonPreviewGate>
           <DemoStoreProvider>

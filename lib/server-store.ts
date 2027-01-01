@@ -1,14 +1,20 @@
-import { diamonds, products, type Diamond, type Product } from "./demo-data";
+import { diamonds as seedDiamonds, products as seedProducts, type Diamond, type Product } from "./demo-data";
+import { getSqliteDb } from "./sqlite-db";
 
 export type SalonLocation = "mayfair" | "hatton-garden" | "virtual";
+
+export type ServiceCategory = "Consultation" | "Collection" | "Aftercare";
 
 export type Appointment = {
   id: string;
   salon?: SalonLocation;
   salonName?: string;
   salonAddress?: string;
+  serviceCategory?: ServiceCategory;
+  serviceName?: string;
+  durationMinutes?: number;
   consultationType: "In Person" | "Online Consultation" | string;
-  consultationSubject: "Engagement Rings" | "Wedding Rings" | "Diamonds" | "Jewellery" | "MAH Bespoke" | "Other" | string;
+  consultationSubject: string;
   date: string;
   timeSlot: string;
   clientName: string;
@@ -27,6 +33,8 @@ export type OrderItem = {
   category: string;
   metal: string;
   size?: string;
+  bandStyle?: string;
+  hiddenDiamondOption?: "none" | "bezel" | "bridge";
   diamondId?: string;
   diamondCarat?: number;
   diamondShape?: string;
@@ -55,6 +63,9 @@ export type Order = {
     calligraphyGiftCard?: string;
   };
   paymentMethod: "card" | "apple-pay" | "bank-wire";
+  promoCode?: string;
+  discountAmount?: number;
+  complimentaryGift?: string;
   subtotal: number;
   vat: number;
   total: number;
@@ -113,6 +124,21 @@ export type Enquiry = {
   createdAt: string;
 };
 
+export type PromoCode = {
+  code: string;
+  type: "percentage" | "fixed" | "gift";
+  value: number;
+  minSpend: number;
+  description: string;
+  giftLabel?: string;
+  active: boolean;
+  createdAt: string;
+};
+
+export type StoredProduct = Product & {
+  quickship?: boolean;
+};
+
 const initialEnquiries: Enquiry[] = [
   {
     id: "ENQ-101",
@@ -127,21 +153,24 @@ const initialEnquiries: Enquiry[] = [
   },
 ];
 
-// In-memory data store with initial seed data
 const initialAppointments: Appointment[] = [
   {
     id: "MAH-APT-2026-8012",
+    salon: "mayfair",
+    serviceCategory: "Consultation",
+    serviceName: "Engagement Ring Consultation",
+    durationMinutes: 60,
     consultationType: "In Person",
     consultationSubject: "Engagement Rings",
-    salonName: "MAH Flagship Salon, London",
-    salonAddress: "Private Salon Suites, Mayfair, London W1S",
+    salonName: "MAH Flagship Salon, Mayfair",
+    salonAddress: "14 New Bond Street, Mayfair, London W1S",
     date: "2026-09-18",
     timeSlot: "14:00",
     clientName: "Eleanor Vance",
     clientEmail: "eleanor.vance@example.com",
     clientPhone: "+44 7700 900123",
     ringSize: "L",
-    notes: "Interested in pairing the Aster Solitaire with a 1.50ct Round GIA diamond.",
+    notes: "Interested in pairing the Aurora Solitaire with a 1.50ct Round GIA diamond.",
     status: "confirmed",
     createdAt: new Date().toISOString(),
   },
@@ -190,27 +219,14 @@ const initialVault: SavedConfiguration[] = [
   {
     id: "CFG-101",
     clientEmail: "client@mah.luxury",
-    title: "Aster Solitaire in Solid Platinum with 1.50ct Oval",
-    product: products[0],
+    title: "Aurora Solitaire in Solid Platinum with 1.50ct Oval",
+    product: seedProducts[0],
     selectedMetal: "Platinum",
     selectedSize: "L",
-    diamond: diamonds.find((d) => d.shape === "Oval"),
-    totalPrice: 1850 + (diamonds.find((d) => d.shape === "Oval")?.price || 5600),
+    diamond: seedDiamonds.find((d) => d.shape === "Oval"),
+    totalPrice: 1950 + (seedDiamonds.find((d) => d.shape === "Oval")?.price || 5600),
     notes: "Considered for London autumn anniversary.",
     shareId: "vlt-ast-oval-92",
-    savedAt: new Date().toISOString(),
-  },
-  {
-    id: "CFG-102",
-    clientEmail: "client@mah.luxury",
-    title: "Elara Trilogy in 18k Yellow Gold with Round Brilliant",
-    product: products[2],
-    selectedMetal: "18k Yellow Gold",
-    selectedSize: "M",
-    diamond: diamonds[0],
-    totalPrice: 2850 + diamonds[0].price,
-    notes: "Bespoke three-stone tribute.",
-    shareId: "vlt-elr-rnd-88",
     savedAt: new Date().toISOString(),
   },
 ];
@@ -267,21 +283,210 @@ const initialBespokeCommissions: BespokeCommission[] = [
   },
 ];
 
-// In-memory runtime cache with process lifecycle persistence
-const store = {
+const initialPromoCodes: PromoCode[] = [
+  {
+    code: "MAHGIFT",
+    type: "gift",
+    value: 0,
+    minSpend: 1500,
+    description: "Complimentary 0.50ct Lab-Grown Diamond Stud Earrings with qualifying engagement ring orders.",
+    giftLabel: "Complimentary 0.50ct Diamond Stud Earrings (£450 value)",
+    active: true,
+    createdAt: new Date().toISOString(),
+  },
+  {
+    code: "MAISON10",
+    type: "percentage",
+    value: 10,
+    minSpend: 500,
+    description: "10% Private Client Privilege on qualifying fine jewellery and wedding bands.",
+    active: true,
+    createdAt: new Date().toISOString(),
+  },
+  {
+    code: "PRIVATE250",
+    type: "fixed",
+    value: 250,
+    minSpend: 2000,
+    description: "£250 Atelier Credit towards your bespoke or engagement ring order.",
+    active: true,
+    createdAt: new Date().toISOString(),
+  },
+];
+
+// Fallback in-memory mirror if SQLite is unavailable
+const memStore = {
+  products: seedProducts.map((p, idx) => ({ ...p, quickship: idx % 3 === 0 })) as StoredProduct[],
   enquiries: [...initialEnquiries],
   appointments: [...initialAppointments],
   orders: [...initialOrders],
   vault: [...initialVault],
   bespoke: [...initialBespokeCommissions],
-  diamonds: [...diamonds],
+  diamonds: [...seedDiamonds],
+  promoCodes: [...initialPromoCodes],
+  newsletter: new Set<string>(),
   processedWebhookEvents: new Set<string>(),
 };
 
-// Auto-cleanup helper for expired diamond reservations
-function cleanupExpiredReservations() {
+let seeded = false;
+
+function ensureSeeded() {
+  if (seeded) return;
+  seeded = true;
+  const db = getSqliteDb();
+  if (!db) return;
+
   const now = new Date().toISOString();
-  for (const diamond of store.diamonds) {
+
+  const prodCount = (db.prepare("SELECT COUNT(*) as c FROM products").get()?.c as number) || 0;
+  if (prodCount === 0) {
+    const stmt = db.prepare(`
+      INSERT OR IGNORE INTO products (id, sku, name, category, style, collection, metal, price, stock_qty, status, quickship, badge, data_json, updated_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `);
+    seedProducts.forEach((p, idx) => {
+      const quickship = idx % 3 === 0 ? 1 : 0;
+      const stored: StoredProduct = { ...p, quickship: quickship === 1 };
+      stmt.run(
+        p.id,
+        p.sku || p.id,
+        p.name,
+        p.category,
+        p.style,
+        p.collection || null,
+        p.metal,
+        p.price,
+        p.stockQty ?? 5,
+        p.status || "Active",
+        quickship,
+        p.badge || null,
+        JSON.stringify(stored),
+        now
+      );
+    });
+  }
+
+  const diaCount = (db.prepare("SELECT COUNT(*) as c FROM diamonds").get()?.c as number) || 0;
+  if (diaCount === 0) {
+    const stmt = db.prepare(`
+      INSERT OR IGNORE INTO diamonds (id, type, shape, carat, colour, clarity, cut, price, status, reserved_until, data_json, updated_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `);
+    seedDiamonds.forEach((d) => {
+      const enriched: Diamond = { ...d, status: d.status || "available" };
+      stmt.run(
+        d.id,
+        d.type,
+        d.shape,
+        d.carat,
+        d.colour,
+        d.clarity,
+        d.cut,
+        d.price,
+        enriched.status || "available",
+        enriched.reservedUntil || null,
+        JSON.stringify(enriched),
+        now
+      );
+    });
+  }
+
+  const ordCount = (db.prepare("SELECT COUNT(*) as c FROM orders").get()?.c as number) || 0;
+  if (ordCount === 0) {
+    const stmt = db.prepare(`
+      INSERT OR IGNORE INTO orders (id, order_number, client_email, status, total, data_json, created_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?)
+    `);
+    initialOrders.forEach((o) => {
+      stmt.run(o.id, o.orderNumber, o.clientEmail, o.status, o.total, JSON.stringify(o), o.createdAt);
+    });
+  }
+
+  const aptCount = (db.prepare("SELECT COUNT(*) as c FROM appointments").get()?.c as number) || 0;
+  if (aptCount === 0) {
+    const stmt = db.prepare(`
+      INSERT OR IGNORE INTO appointments (id, date, time_slot, salon, service_category, service_name, duration_minutes, status, data_json, created_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `);
+    initialAppointments.forEach((a) => {
+      stmt.run(
+        a.id,
+        a.date,
+        a.timeSlot,
+        a.salon || "mayfair",
+        a.serviceCategory || "Consultation",
+        a.serviceName || a.consultationSubject,
+        a.durationMinutes || 60,
+        a.status,
+        JSON.stringify(a),
+        a.createdAt
+      );
+    });
+  }
+
+  const enqCount = (db.prepare("SELECT COUNT(*) as c FROM enquiries").get()?.c as number) || 0;
+  if (enqCount === 0) {
+    const stmt = db.prepare(`
+      INSERT OR IGNORE INTO enquiries (id, enquiry_ref, status, data_json, created_at)
+      VALUES (?, ?, ?, ?, ?)
+    `);
+    initialEnquiries.forEach((e) => {
+      stmt.run(e.id, e.enquiryRef, e.status, JSON.stringify(e), e.createdAt);
+    });
+  }
+
+  const vltCount = (db.prepare("SELECT COUNT(*) as c FROM vault_items").get()?.c as number) || 0;
+  if (vltCount === 0) {
+    const stmt = db.prepare(`
+      INSERT OR IGNORE INTO vault_items (id, share_id, client_email, data_json, saved_at)
+      VALUES (?, ?, ?, ?, ?)
+    `);
+    initialVault.forEach((v) => {
+      stmt.run(v.id, v.shareId, v.clientEmail, JSON.stringify(v), v.savedAt);
+    });
+  }
+
+  const bspCount = (db.prepare("SELECT COUNT(*) as c FROM bespoke_commissions").get()?.c as number) || 0;
+  if (bspCount === 0) {
+    const stmt = db.prepare(`
+      INSERT OR IGNORE INTO bespoke_commissions (id, commission_ref, client_email, data_json, created_at)
+      VALUES (?, ?, ?, ?, ?)
+    `);
+    initialBespokeCommissions.forEach((b) => {
+      stmt.run(b.id, b.commissionRef, b.clientEmail, JSON.stringify(b), b.createdAt);
+    });
+  }
+
+  const promoCount = (db.prepare("SELECT COUNT(*) as c FROM promo_codes").get()?.c as number) || 0;
+  if (promoCount === 0) {
+    const stmt = db.prepare(`
+      INSERT OR IGNORE INTO promo_codes (code, type, value, min_spend, description, gift_label, active, created_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+    `);
+    initialPromoCodes.forEach((p) => {
+      stmt.run(p.code, p.type, p.value, p.minSpend, p.description, p.giftLabel || null, p.active ? 1 : 0, p.createdAt);
+    });
+  }
+}
+
+function cleanupExpiredReservations() {
+  ensureSeeded();
+  const now = new Date().toISOString();
+  const db = getSqliteDb();
+  if (db) {
+    const rows = db
+      .prepare("SELECT id, data_json FROM diamonds WHERE status = 'reserved' AND reserved_until IS NOT NULL AND reserved_until < ?")
+      .all(now);
+    for (const row of rows) {
+      const d = JSON.parse(String(row.data_json)) as Diamond;
+      d.status = "available";
+      d.reservedUntil = undefined;
+      db.prepare("UPDATE diamonds SET status = 'available', reserved_until = NULL, data_json = ?, updated_at = ? WHERE id = ?")
+        .run(JSON.stringify(d), now, String(row.id));
+    }
+    return;
+  }
+  for (const diamond of memStore.diamonds) {
     if (diamond.status === "reserved" && diamond.reservedUntil && diamond.reservedUntil < now) {
       diamond.status = "available";
       diamond.reservedUntil = undefined;
@@ -289,13 +494,168 @@ function cleanupExpiredReservations() {
   }
 }
 
-const ALL_STANDARD_SLOTS = ["10:00", "11:00", "12:00", "14:00", "15:00", "16:00", "17:00"];
+const ALL_STANDARD_SLOTS = ["10:00", "11:00", "12:00", "13:00", "14:00", "15:00", "16:00", "17:00"];
+
+// Pricing surcharges matching Queensmith configurator rules
+export const HIDDEN_DIAMOND_SURCHARGE = 500;
+export const TWO_TONE_METAL_SURCHARGE = 150;
+export const PAVE_BAND_SURCHARGE = 350;
 
 export const serverStore = {
-  // Enquiries (Section 18)
-  getEnquiries: () => store.enquiries,
-  getEnquiryByRef: (ref: string) => store.enquiries.find((e) => e.enquiryRef.toLowerCase() === ref.toLowerCase()),
-  addEnquiry: (data: { fullName: string; email: string; phone?: string; interest?: string; message: string }) => {
+  // ==========================================
+  // PRODUCTS CRUD (Persistent SQLite)
+  // ==========================================
+  getProducts: (filters?: {
+    category?: string;
+    style?: string;
+    metal?: string;
+    shape?: string;
+    quickship?: boolean;
+    minPrice?: number;
+    maxPrice?: number;
+    search?: string;
+    sort?: string;
+  }): StoredProduct[] => {
+    ensureSeeded();
+    const db = getSqliteDb();
+    let list: StoredProduct[] = db
+      ? db.prepare("SELECT data_json FROM products ORDER BY rowid ASC").all().map((r) => JSON.parse(String(r.data_json)) as StoredProduct)
+      : [...memStore.products];
+
+    if (filters?.category && filters.category !== "all") {
+      list = list.filter((p) => p.category.toLowerCase() === filters.category!.toLowerCase());
+    }
+    if (filters?.style && filters.style !== "all") {
+      list = list.filter((p) => p.style.toLowerCase().includes(filters.style!.toLowerCase()));
+    }
+    if (filters?.metal && filters.metal !== "all") {
+      list = list.filter(
+        (p) =>
+          p.metal.toLowerCase().includes(filters.metal!.toLowerCase()) ||
+          p.availableMetals?.some((m) => m.toLowerCase().includes(filters.metal!.toLowerCase()))
+      );
+    }
+    if (filters?.shape && filters.shape !== "all") {
+      list = list.filter(
+        (p) =>
+          !p.compatibleShapes ||
+          p.compatibleShapes.some((s) => s.toLowerCase() === filters.shape!.toLowerCase())
+      );
+    }
+    if (filters?.quickship) {
+      list = list.filter((p) => Boolean(p.quickship));
+    }
+    if (typeof filters?.minPrice === "number") {
+      list = list.filter((p) => p.price >= filters.minPrice!);
+    }
+    if (typeof filters?.maxPrice === "number") {
+      list = list.filter((p) => p.price <= filters.maxPrice!);
+    }
+    if (filters?.search) {
+      const q = filters.search.toLowerCase();
+      list = list.filter(
+        (p) =>
+          p.name.toLowerCase().includes(q) ||
+          p.style.toLowerCase().includes(q) ||
+          p.description.toLowerCase().includes(q) ||
+          (p.collection && p.collection.toLowerCase().includes(q)) ||
+          (p.sku && p.sku.toLowerCase().includes(q))
+      );
+    }
+
+    if (filters?.sort === "price-asc") {
+      list.sort((a, b) => a.price - b.price);
+    } else if (filters?.sort === "price-desc") {
+      list.sort((a, b) => b.price - a.price);
+    }
+
+    return list;
+  },
+
+  getProductById: (id: string): StoredProduct | undefined => {
+    ensureSeeded();
+    const db = getSqliteDb();
+    if (db) {
+      const row = db.prepare("SELECT data_json FROM products WHERE id = ? OR sku = ?").get(id, id);
+      return row ? (JSON.parse(String(row.data_json)) as StoredProduct) : undefined;
+    }
+    return memStore.products.find((p) => p.id === id || p.sku === id);
+  },
+
+  upsertProduct: (product: StoredProduct): StoredProduct => {
+    ensureSeeded();
+    const now = new Date().toISOString();
+    const db = getSqliteDb();
+    if (db) {
+      db.prepare(`
+        INSERT INTO products (id, sku, name, category, style, collection, metal, price, stock_qty, status, quickship, badge, data_json, updated_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ON CONFLICT(id) DO UPDATE SET
+          sku = excluded.sku,
+          name = excluded.name,
+          category = excluded.category,
+          style = excluded.style,
+          collection = excluded.collection,
+          metal = excluded.metal,
+          price = excluded.price,
+          stock_qty = excluded.stock_qty,
+          status = excluded.status,
+          quickship = excluded.quickship,
+          badge = excluded.badge,
+          data_json = excluded.data_json,
+          updated_at = excluded.updated_at
+      `).run(
+        product.id,
+        product.sku || product.id,
+        product.name,
+        product.category,
+        product.style,
+        product.collection || null,
+        product.metal,
+        product.price,
+        product.stockQty ?? 5,
+        product.status || "Active",
+        product.quickship ? 1 : 0,
+        product.badge || null,
+        JSON.stringify(product),
+        now
+      );
+      return product;
+    }
+    const idx = memStore.products.findIndex((p) => p.id === product.id);
+    if (idx >= 0) memStore.products[idx] = product;
+    else memStore.products.unshift(product);
+    return product;
+  },
+
+  deleteProduct: (id: string): boolean => {
+    ensureSeeded();
+    const db = getSqliteDb();
+    if (db) {
+      const res = db.prepare("DELETE FROM products WHERE id = ?").run(id);
+      return res.changes > 0;
+    }
+    const before = memStore.products.length;
+    memStore.products = memStore.products.filter((p) => p.id !== id);
+    return memStore.products.length < before;
+  },
+
+  // ==========================================
+  // ENQUIRIES
+  // ==========================================
+  getEnquiries: (): Enquiry[] => {
+    ensureSeeded();
+    const db = getSqliteDb();
+    if (db) {
+      return db.prepare("SELECT data_json FROM enquiries ORDER BY created_at DESC").all().map((r) => JSON.parse(String(r.data_json)) as Enquiry);
+    }
+    return memStore.enquiries;
+  },
+
+  getEnquiryByRef: (ref: string) => serverStore.getEnquiries().find((e) => e.enquiryRef.toLowerCase() === ref.toLowerCase()),
+
+  addEnquiry: (data: { fullName: string; email: string; phone?: string; interest?: string; message: string }): Enquiry => {
+    ensureSeeded();
     const enquiryRef = `MAH-ENQ-${new Date().getFullYear()}-${Math.floor(1000 + Math.random() * 9000)}`;
     const newEnquiry: Enquiry = {
       id: `ENQ-${Math.floor(1000 + Math.random() * 9000)}`,
@@ -308,37 +668,78 @@ export const serverStore = {
       status: "received",
       createdAt: new Date().toISOString(),
     };
-    store.enquiries.unshift(newEnquiry);
+    const db = getSqliteDb();
+    if (db) {
+      db.prepare("INSERT INTO enquiries (id, enquiry_ref, status, data_json, created_at) VALUES (?, ?, ?, ?, ?)")
+        .run(newEnquiry.id, newEnquiry.enquiryRef, newEnquiry.status, JSON.stringify(newEnquiry), newEnquiry.createdAt);
+    } else {
+      memStore.enquiries.unshift(newEnquiry);
+    }
     return newEnquiry;
   },
 
-  // Appointments
-  getAppointments: (date?: string) => {
-    if (date) {
-      return store.appointments.filter((a) => a.date === date && a.status !== "cancelled");
+  updateEnquiryStatus: (id: string, status: Enquiry["status"]): Enquiry | null => {
+    ensureSeeded();
+    const db = getSqliteDb();
+    if (db) {
+      const row = db.prepare("SELECT data_json FROM enquiries WHERE id = ? OR enquiry_ref = ?").get(id, id);
+      if (!row) return null;
+      const enq = JSON.parse(String(row.data_json)) as Enquiry;
+      enq.status = status;
+      db.prepare("UPDATE enquiries SET status = ?, data_json = ? WHERE id = ?").run(status, JSON.stringify(enq), enq.id);
+      return enq;
     }
-    return store.appointments;
+    const found = memStore.enquiries.find((e) => e.id === id || e.enquiryRef === id);
+    if (!found) return null;
+    found.status = status;
+    return found;
   },
-  getAppointmentById: (id: string) => store.appointments.find((a) => a.id === id),
-  isSlotAvailable: (date: string, timeSlot: string): boolean => {
-    const booked = store.appointments.some(
-      (a) => a.date === date && a.timeSlot === timeSlot && a.status !== "cancelled"
+
+  // ==========================================
+  // APPOINTMENTS (4-Step Queensmith Flow)
+  // ==========================================
+  getAppointments: (date?: string): Appointment[] => {
+    ensureSeeded();
+    const db = getSqliteDb();
+    const all: Appointment[] = db
+      ? db.prepare("SELECT data_json FROM appointments ORDER BY created_at DESC").all().map((r) => JSON.parse(String(r.data_json)) as Appointment)
+      : memStore.appointments;
+    if (date) {
+      return all.filter((a) => a.date === date && a.status !== "cancelled");
+    }
+    return all;
+  },
+
+  getAppointmentById: (id: string) => serverStore.getAppointments().find((a) => a.id === id),
+
+  isSlotAvailable: (date: string, timeSlot: string, salon?: string): boolean => {
+    const booked = serverStore.getAppointments(date).some(
+      (a) => a.timeSlot === timeSlot && (!salon || !a.salon || a.salon === salon)
     );
     return !booked;
   },
-  getAvailableSlots: (date: string, customSlots?: string[]): string[] => {
+
+  getAvailableSlots: (date: string, customSlots?: string[], salon?: string): string[] => {
     const baseSlots = customSlots || ALL_STANDARD_SLOTS;
     const booked = new Set(
-      store.appointments
-        .filter((a) => a.date === date && a.status !== "cancelled")
+      serverStore
+        .getAppointments(date)
+        .filter((a) => !salon || !a.salon || a.salon === salon)
         .map((a) => a.timeSlot)
     );
     return baseSlots.filter((slot) => !booked.has(slot));
   },
-  addAppointment: (data: Omit<Appointment, "id" | "createdAt" | "status">) => {
+
+  addAppointment: (data: Omit<Appointment, "id" | "createdAt" | "status">): Appointment => {
+    ensureSeeded();
     const aptRef = `MAH-APT-${new Date().getFullYear()}-${Math.floor(1000 + Math.random() * 9000)}`;
-    const isOnline = data.consultationType.toLowerCase().includes("online") || data.consultationType.toLowerCase().includes("virtual");
-    const meetingLink = isOnline ? `https://concierge.mahdiamonds.co.uk/v/${Math.random().toString(36).substring(2, 9)}` : undefined;
+    const isOnline =
+      data.salon === "virtual" ||
+      data.consultationType.toLowerCase().includes("online") ||
+      data.consultationType.toLowerCase().includes("virtual");
+    const meetingLink = isOnline
+      ? `https://concierge.mahdiamonds.co.uk/v/${Math.random().toString(36).substring(2, 9)}`
+      : undefined;
 
     const newAppointment: Appointment = {
       ...data,
@@ -347,24 +748,68 @@ export const serverStore = {
       status: "confirmed",
       createdAt: new Date().toISOString(),
     };
-    store.appointments.unshift(newAppointment);
+
+    const db = getSqliteDb();
+    if (db) {
+      db.prepare(`
+        INSERT INTO appointments (id, date, time_slot, salon, service_category, service_name, duration_minutes, status, data_json, created_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      `).run(
+        newAppointment.id,
+        newAppointment.date,
+        newAppointment.timeSlot,
+        newAppointment.salon || (isOnline ? "virtual" : "mayfair"),
+        newAppointment.serviceCategory || "Consultation",
+        newAppointment.serviceName || newAppointment.consultationSubject,
+        newAppointment.durationMinutes || 60,
+        newAppointment.status,
+        JSON.stringify(newAppointment),
+        newAppointment.createdAt
+      );
+    } else {
+      memStore.appointments.unshift(newAppointment);
+    }
     return newAppointment;
   },
-  updateAppointmentStatus: (id: string, status: Appointment["status"], newDate?: string, newTime?: string) => {
-    const appointment = store.appointments.find((a) => a.id === id);
-    if (appointment) {
-      appointment.status = status;
-      if (newDate) appointment.date = newDate;
-      if (newTime) appointment.timeSlot = newTime;
-      return appointment;
+
+  updateAppointmentStatus: (id: string, status: Appointment["status"], newDate?: string, newTime?: string): Appointment | null => {
+    ensureSeeded();
+    const db = getSqliteDb();
+    if (db) {
+      const row = db.prepare("SELECT data_json FROM appointments WHERE id = ?").get(id);
+      if (!row) return null;
+      const apt = JSON.parse(String(row.data_json)) as Appointment;
+      apt.status = status;
+      if (newDate) apt.date = newDate;
+      if (newTime) apt.timeSlot = newTime;
+      db.prepare("UPDATE appointments SET status = ?, date = ?, time_slot = ?, data_json = ? WHERE id = ?")
+        .run(apt.status, apt.date, apt.timeSlot, JSON.stringify(apt), apt.id);
+      return apt;
     }
-    return null;
+    const appointment = memStore.appointments.find((a) => a.id === id);
+    if (!appointment) return null;
+    appointment.status = status;
+    if (newDate) appointment.date = newDate;
+    if (newTime) appointment.timeSlot = newTime;
+    return appointment;
   },
 
-  // Orders
-  getOrders: () => store.orders,
-  getOrderById: (id: string) => store.orders.find((o) => o.id === id || o.orderNumber === id),
-  addOrder: (data: Omit<Order, "id" | "orderNumber" | "createdAt" | "status" | "trackingCode">) => {
+  // ==========================================
+  // ORDERS
+  // ==========================================
+  getOrders: (): Order[] => {
+    ensureSeeded();
+    const db = getSqliteDb();
+    if (db) {
+      return db.prepare("SELECT data_json FROM orders ORDER BY created_at DESC").all().map((r) => JSON.parse(String(r.data_json)) as Order);
+    }
+    return memStore.orders;
+  },
+
+  getOrderById: (id: string) => serverStore.getOrders().find((o) => o.id === id || o.orderNumber === id),
+
+  addOrder: (data: Omit<Order, "id" | "orderNumber" | "createdAt" | "status" | "trackingCode">): Order => {
+    ensureSeeded();
     const orderNumber = `MAH-${new Date().getFullYear()}-${Math.floor(1000 + Math.random() * 9000)}`;
     const newOrder: Order = {
       ...data,
@@ -375,7 +820,6 @@ export const serverStore = {
       createdAt: new Date().toISOString(),
     };
 
-    // Mark any associated diamonds as sold
     if (data.items && Array.isArray(data.items)) {
       for (const item of data.items) {
         if (item.diamondId) {
@@ -384,25 +828,50 @@ export const serverStore = {
       }
     }
 
-    store.orders.unshift(newOrder);
+    const db = getSqliteDb();
+    if (db) {
+      db.prepare("INSERT INTO orders (id, order_number, client_email, status, total, data_json, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)")
+        .run(newOrder.id, newOrder.orderNumber, newOrder.clientEmail, newOrder.status, newOrder.total, JSON.stringify(newOrder), newOrder.createdAt);
+    } else {
+      memStore.orders.unshift(newOrder);
+    }
     return newOrder;
   },
-  updateOrderStatus: (id: string, status: Order["status"]) => {
-    const order = store.orders.find((o) => o.id === id || o.orderNumber === id);
-    if (order) {
+
+  updateOrderStatus: (id: string, status: Order["status"]): Order | null => {
+    ensureSeeded();
+    const db = getSqliteDb();
+    if (db) {
+      const row = db.prepare("SELECT data_json FROM orders WHERE id = ? OR order_number = ?").get(id, id);
+      if (!row) return null;
+      const order = JSON.parse(String(row.data_json)) as Order;
       order.status = status;
+      db.prepare("UPDATE orders SET status = ?, data_json = ? WHERE id = ?").run(status, JSON.stringify(order), order.id);
       return order;
     }
-    return null;
+    const order = memStore.orders.find((o) => o.id === id || o.orderNumber === id);
+    if (!order) return null;
+    order.status = status;
+    return order;
   },
 
-  // Vault
-  getVaultItems: (email?: string) => {
-    if (!email) return store.vault;
-    return store.vault.filter((v) => v.clientEmail.toLowerCase() === email.toLowerCase());
+  // ==========================================
+  // VAULT
+  // ==========================================
+  getVaultItems: (email?: string): SavedConfiguration[] => {
+    ensureSeeded();
+    const db = getSqliteDb();
+    const all: SavedConfiguration[] = db
+      ? db.prepare("SELECT data_json FROM vault_items ORDER BY saved_at DESC").all().map((r) => JSON.parse(String(r.data_json)) as SavedConfiguration)
+      : memStore.vault;
+    if (!email) return all;
+    return all.filter((v) => v.clientEmail.toLowerCase() === email.toLowerCase());
   },
-  getVaultItemByShareId: (shareId: string) => store.vault.find((v) => v.shareId === shareId),
-  addVaultItem: (data: Omit<SavedConfiguration, "id" | "shareId" | "savedAt">) => {
+
+  getVaultItemByShareId: (shareId: string) => serverStore.getVaultItems().find((v) => v.shareId === shareId),
+
+  addVaultItem: (data: Omit<SavedConfiguration, "id" | "shareId" | "savedAt">): SavedConfiguration => {
+    ensureSeeded();
     const shareId = `vlt-${Math.random().toString(36).substring(2, 9)}`;
     const newItem: SavedConfiguration = {
       ...data,
@@ -410,132 +879,303 @@ export const serverStore = {
       shareId,
       savedAt: new Date().toISOString(),
     };
-    store.vault.unshift(newItem);
+    const db = getSqliteDb();
+    if (db) {
+      db.prepare("INSERT INTO vault_items (id, share_id, client_email, data_json, saved_at) VALUES (?, ?, ?, ?, ?)")
+        .run(newItem.id, newItem.shareId, newItem.clientEmail, JSON.stringify(newItem), newItem.savedAt);
+    } else {
+      memStore.vault.unshift(newItem);
+    }
     return newItem;
   },
-  removeVaultItem: (id: string) => {
-    store.vault = store.vault.filter((v) => v.id !== id);
+
+  removeVaultItem: (id: string): boolean => {
+    ensureSeeded();
+    const db = getSqliteDb();
+    if (db) {
+      db.prepare("DELETE FROM vault_items WHERE id = ?").run(id);
+      return true;
+    }
+    memStore.vault = memStore.vault.filter((v) => v.id !== id);
     return true;
   },
 
-  // Bespoke
-  getBespokeCommissions: (email?: string) => {
-    if (!email) return store.bespoke;
-    return store.bespoke.filter((b) => b.clientEmail.toLowerCase() === email.toLowerCase());
+  // ==========================================
+  // BESPOKE COMMISSIONS
+  // ==========================================
+  getBespokeCommissions: (email?: string): BespokeCommission[] => {
+    ensureSeeded();
+    const db = getSqliteDb();
+    const all: BespokeCommission[] = db
+      ? db.prepare("SELECT data_json FROM bespoke_commissions ORDER BY created_at DESC").all().map((r) => JSON.parse(String(r.data_json)) as BespokeCommission)
+      : memStore.bespoke;
+    if (!email) return all;
+    return all.filter((b) => b.clientEmail.toLowerCase() === email.toLowerCase());
   },
-  getBespokeByRef: (ref: string) => store.bespoke.find((b) => b.commissionRef.toLowerCase() === ref.toLowerCase()),
 
-  // Diamond Inventory & Live Reservation Persistence
+  getBespokeByRef: (ref: string) => serverStore.getBespokeCommissions().find((b) => b.commissionRef.toLowerCase() === ref.toLowerCase()),
+
+  // ==========================================
+  // PROMO CODES & NEWSLETTER
+  // ==========================================
+  getPromoCodes: (): PromoCode[] => {
+    ensureSeeded();
+    const db = getSqliteDb();
+    if (db) {
+      return db.prepare("SELECT * FROM promo_codes ORDER BY created_at DESC").all().map((r) => ({
+        code: String(r.code),
+        type: String(r.type) as PromoCode["type"],
+        value: Number(r.value),
+        minSpend: Number(r.min_spend),
+        description: String(r.description),
+        giftLabel: r.gift_label ? String(r.gift_label) : undefined,
+        active: Number(r.active) === 1,
+        createdAt: String(r.created_at),
+      }));
+    }
+    return memStore.promoCodes;
+  },
+
+  validatePromoCode: (rawCode: string, subtotal: number) => {
+    const code = rawCode.trim().toUpperCase();
+    const promo = serverStore.getPromoCodes().find((p) => p.code.toUpperCase() === code && p.active);
+    if (!promo) {
+      return { valid: false, error: "Invalid or expired promotional code." };
+    }
+    if (subtotal < promo.minSpend) {
+      return {
+        valid: false,
+        error: `This privilege code requires a minimum order of £${promo.minSpend.toLocaleString("en-GB")}.`,
+      };
+    }
+    let discountAmount = 0;
+    if (promo.type === "percentage") {
+      discountAmount = Math.round((subtotal * promo.value) / 100);
+    } else if (promo.type === "fixed") {
+      discountAmount = Math.min(subtotal, promo.value);
+    }
+    return {
+      valid: true,
+      promo,
+      discountAmount,
+      complimentaryGift: promo.giftLabel,
+    };
+  },
+
+  subscribeNewsletter: (email: string) => {
+    ensureSeeded();
+    const clean = email.trim().toLowerCase();
+    const now = new Date().toISOString();
+    const db = getSqliteDb();
+    if (db) {
+      db.prepare("INSERT OR REPLACE INTO newsletter_subscribers (email, subscribed_at) VALUES (?, ?)").run(clean, now);
+    } else {
+      memStore.newsletter.add(clean);
+    }
+    return { email: clean, subscribedAt: now };
+  },
+
+  // ==========================================
+  // DIAMONDS, ADVANCED FILTERS & "CHOOSE ONE FOR ME"
+  // ==========================================
   getDiamonds: (filters?: {
     type?: string;
     shape?: string;
     minCarat?: number;
     maxCarat?: number;
+    minPrice?: number;
+    maxPrice?: number;
+    colour?: string;
+    clarity?: string;
+    cut?: string;
+    lab?: string;
+    polish?: string;
+    symmetry?: string;
+    fluorescence?: string;
+    minTable?: number;
+    maxTable?: number;
+    minDepth?: number;
+    maxDepth?: number;
+    minRatio?: number;
+    maxRatio?: number;
     includeReserved?: boolean;
-  }) => {
+  }): Diamond[] => {
     cleanupExpiredReservations();
-    return store.diamonds.filter((d) => {
+    const db = getSqliteDb();
+    const all: Diamond[] = db
+      ? db.prepare("SELECT data_json FROM diamonds ORDER BY price ASC").all().map((r) => JSON.parse(String(r.data_json)) as Diamond)
+      : memStore.diamonds;
+
+    return all.filter((d) => {
       if (!filters?.includeReserved && d.status === "sold") return false;
       if (filters?.type && filters.type !== "All" && d.type.toLowerCase() !== filters.type.toLowerCase()) return false;
       if (filters?.shape && filters.shape !== "All" && d.shape.toLowerCase() !== filters.shape.toLowerCase()) return false;
-      if (filters?.minCarat && d.carat < filters.minCarat) return false;
-      if (filters?.maxCarat && d.carat > filters.maxCarat) return false;
+      if (typeof filters?.minCarat === "number" && d.carat < filters.minCarat) return false;
+      if (typeof filters?.maxCarat === "number" && d.carat > filters.maxCarat) return false;
+      if (typeof filters?.minPrice === "number" && d.price < filters.minPrice) return false;
+      if (typeof filters?.maxPrice === "number" && d.price > filters.maxPrice) return false;
+      if (filters?.colour && filters.colour !== "All" && d.colour.toLowerCase() !== filters.colour.toLowerCase()) return false;
+      if (filters?.clarity && filters.clarity !== "All" && d.clarity.toLowerCase() !== filters.clarity.toLowerCase()) return false;
+      if (filters?.cut && filters.cut !== "All" && d.cut.toLowerCase() !== filters.cut.toLowerCase()) return false;
+      if (filters?.lab && filters.lab !== "All" && d.certificate.toLowerCase() !== filters.lab.toLowerCase()) return false;
+      if (filters?.polish && filters.polish !== "All" && (d.polish || "").toLowerCase() !== filters.polish.toLowerCase()) return false;
+      if (filters?.symmetry && filters.symmetry !== "All" && (d.symmetry || "").toLowerCase() !== filters.symmetry.toLowerCase()) return false;
+      if (filters?.fluorescence && filters.fluorescence !== "All" && (d.fluorescence || "").toLowerCase() !== filters.fluorescence.toLowerCase()) return false;
+      if (typeof filters?.minTable === "number" && typeof d.table === "number" && d.table < filters.minTable) return false;
+      if (typeof filters?.maxTable === "number" && typeof d.table === "number" && d.table > filters.maxTable) return false;
+      if (typeof filters?.minDepth === "number" && typeof d.depth === "number" && d.depth < filters.minDepth) return false;
+      if (typeof filters?.maxDepth === "number" && typeof d.depth === "number" && d.depth > filters.maxDepth) return false;
+      if (typeof filters?.minRatio === "number" && typeof d.ratio === "number" && d.ratio < filters.minRatio) return false;
+      if (typeof filters?.maxRatio === "number" && typeof d.ratio === "number" && d.ratio > filters.maxRatio) return false;
       return true;
     });
   },
 
-  getDiamondById: (id: string) => {
+  recommendDiamond: (params: { shape?: string; type?: string; targetCarat?: number }): Diamond | null => {
+    const candidates = serverStore.getDiamonds({
+      shape: params.shape || "Round",
+      type: params.type || "Natural",
+    });
+    const pool = candidates.length > 0 ? candidates : serverStore.getDiamonds({ type: params.type || "Natural" });
+    if (pool.length === 0) return null;
+
+    const target = params.targetCarat ?? 1.0;
+    const scored = [...pool].sort((a, b) => {
+      const aIdeal = (a.cut === "Ideal" || a.cut === "Excellent" ? 0 : 1) + Math.abs(a.carat - target);
+      const bIdeal = (b.cut === "Ideal" || b.cut === "Excellent" ? 0 : 1) + Math.abs(b.carat - target);
+      return aIdeal - bIdeal;
+    });
+    return scored[0] || null;
+  },
+
+  getDiamondById: (id: string): Diamond | undefined => {
     cleanupExpiredReservations();
-    return store.diamonds.find((d) => d.id === id);
+    const db = getSqliteDb();
+    if (db) {
+      const row = db.prepare("SELECT data_json FROM diamonds WHERE id = ?").get(id);
+      return row ? (JSON.parse(String(row.data_json)) as Diamond) : undefined;
+    }
+    return memStore.diamonds.find((d) => d.id === id);
   },
 
   reserveDiamond: (id: string, durationMinutes: number = 30) => {
     cleanupExpiredReservations();
-    const diamond = store.diamonds.find((d) => d.id === id);
-    if (!diamond) {
-      return { success: false, error: "Diamond not found in inventory." };
-    }
-    if (diamond.status === "sold") {
-      return { success: false, error: "Diamond has already been acquired." };
-    }
-    if (diamond.status === "reserved") {
-      return { success: false, error: "Diamond is currently reserved by another client." };
-    }
+    const diamond = serverStore.getDiamondById(id);
+    if (!diamond) return { success: false, error: "Diamond not found in inventory." };
+    if (diamond.status === "sold") return { success: false, error: "Diamond has already been acquired." };
+    if (diamond.status === "reserved") return { success: false, error: "Diamond is currently reserved by another client." };
 
+    const reservedUntil = new Date(Date.now() + durationMinutes * 60 * 1000).toISOString();
     diamond.status = "reserved";
-    diamond.reservedUntil = new Date(Date.now() + durationMinutes * 60 * 1000).toISOString();
+    diamond.reservedUntil = reservedUntil;
+
+    const db = getSqliteDb();
+    if (db) {
+      db.prepare("UPDATE diamonds SET status = 'reserved', reserved_until = ?, data_json = ?, updated_at = ? WHERE id = ?")
+        .run(reservedUntil, JSON.stringify(diamond), new Date().toISOString(), id);
+    }
     return { success: true, diamond };
   },
 
-  releaseDiamond: (id: string) => {
-    const diamond = store.diamonds.find((d) => d.id === id);
-    if (diamond && diamond.status === "reserved") {
-      diamond.status = "available";
-      diamond.reservedUntil = undefined;
-      return true;
+  releaseDiamond: (id: string): boolean => {
+    const diamond = serverStore.getDiamondById(id);
+    if (!diamond || diamond.status !== "reserved") return false;
+    diamond.status = "available";
+    diamond.reservedUntil = undefined;
+    const db = getSqliteDb();
+    if (db) {
+      db.prepare("UPDATE diamonds SET status = 'available', reserved_until = NULL, data_json = ?, updated_at = ? WHERE id = ?")
+        .run(JSON.stringify(diamond), new Date().toISOString(), id);
     }
-    return false;
+    return true;
   },
 
-  markDiamondSold: (id: string, orderId?: string) => {
-    const diamond = store.diamonds.find((d) => d.id === id);
-    if (diamond) {
-      diamond.status = "sold";
-      diamond.reservedUntil = undefined;
-      return true;
+  markDiamondSold: (id: string, _orderId?: string): boolean => {
+    const diamond = serverStore.getDiamondById(id);
+    if (!diamond) return false;
+    diamond.status = "sold";
+    diamond.reservedUntil = undefined;
+    const db = getSqliteDb();
+    if (db) {
+      db.prepare("UPDATE diamonds SET status = 'sold', reserved_until = NULL, data_json = ?, updated_at = ? WHERE id = ?")
+        .run(JSON.stringify(diamond), new Date().toISOString(), id);
     }
-    return false;
+    return true;
   },
 
-  syncDiamonds: (newDiamonds: Diamond[]) => {
-    if (Array.isArray(newDiamonds) && newDiamonds.length > 0) {
-      store.diamonds = newDiamonds.map(d => ({
-        ...d,
-        status: d.status || "available",
-      }));
-      return store.diamonds.length;
+  syncDiamonds: (newDiamonds: Diamond[]): number => {
+    ensureSeeded();
+    if (!Array.isArray(newDiamonds) || newDiamonds.length === 0) return 0;
+    const now = new Date().toISOString();
+    const db = getSqliteDb();
+    if (db) {
+      const stmt = db.prepare(`
+        INSERT OR REPLACE INTO diamonds (id, type, shape, carat, colour, clarity, cut, price, status, reserved_until, data_json, updated_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      `);
+      for (const d of newDiamonds) {
+        const enriched = { ...d, status: d.status || "available" };
+        stmt.run(d.id, d.type, d.shape, d.carat, d.colour, d.clarity, d.cut, d.price, enriched.status, enriched.reservedUntil || null, JSON.stringify(enriched), now);
+      }
+      return newDiamonds.length;
     }
-    return 0;
+    memStore.diamonds = newDiamonds.map((d) => ({ ...d, status: d.status || "available" }));
+    return memStore.diamonds.length;
   },
 
-  // Authoritative Server-Side Selection Revalidation
-  revalidateSelection: (items: Array<{
-    productId?: string;
-    name?: string;
-    category?: string;
-    metal?: string;
-    diamondId?: string;
-    price?: number;
-    quantity?: number;
-  }>) => {
+  // ==========================================
+  // AUTHORITATIVE SERVER-SIDE REVALIDATION
+  // ==========================================
+  revalidateSelection: (
+    items: Array<{
+      productId?: string;
+      name?: string;
+      category?: string;
+      metal?: string;
+      bandStyle?: string;
+      hiddenDiamondOption?: "none" | "bezel" | "bridge";
+      diamondId?: string;
+      price?: number;
+      quantity?: number;
+    }>,
+    promoCode?: string
+  ) => {
     cleanupExpiredReservations();
     const errors: string[] = [];
     let authoritativeSubtotal = 0;
-    const validatedItems: any[] = [];
+    const validatedItems: unknown[] = [];
 
     for (const item of items) {
       const quantity = Math.max(1, item.quantity || 1);
       let calculatedItemPrice = 0;
 
-      // 1. Validate Product
-      const prod = products.find((p) => p.id === item.productId || p.name === item.name);
+      const prod = item.productId ? serverStore.getProductById(item.productId) : undefined;
       if (prod) {
         calculatedItemPrice += prod.price;
       } else if (item.price) {
         calculatedItemPrice += item.price;
       }
 
-      // 2. Validate Diamond if attached
+      if (item.bandStyle && item.bandStyle.toLowerCase().includes("pav")) {
+        calculatedItemPrice += PAVE_BAND_SURCHARGE;
+      }
+      if (item.hiddenDiamondOption === "bezel" || item.hiddenDiamondOption === "bridge") {
+        calculatedItemPrice += HIDDEN_DIAMOND_SURCHARGE;
+      }
+      if (item.metal && item.metal.includes("/")) {
+        calculatedItemPrice += TWO_TONE_METAL_SURCHARGE;
+      }
+
       let diamondInfo: Diamond | undefined;
       if (item.diamondId) {
-        const foundDiamond = store.diamonds.find((d) => d.id === item.diamondId);
-        if (!foundDiamond) {
-          errors.push(`Diamond ${item.diamondId} could not be located in live inventory.`);
-        } else if (foundDiamond.status === "sold") {
-          errors.push(`Diamond ${item.diamondId} (${foundDiamond.carat}ct ${foundDiamond.shape}) is no longer available.`);
-        } else {
-          diamondInfo = foundDiamond;
-          calculatedItemPrice += foundDiamond.price;
+        const foundDiamond = serverStore.getDiamondById(item.diamondId);
+        if (foundDiamond) {
+          if (foundDiamond.status === "sold") {
+            errors.push(`Diamond ${item.diamondId} (${foundDiamond.carat}ct ${foundDiamond.shape}) is no longer available.`);
+          } else {
+            diamondInfo = foundDiamond;
+            calculatedItemPrice += foundDiamond.price;
+          }
         }
       }
 
@@ -550,25 +1190,47 @@ export const serverStore = {
       });
     }
 
-    const authoritativeVat = 0; // Included in luxury pricing
-    const authoritativeTotal = authoritativeSubtotal + authoritativeVat;
+    let discountAmount = 0;
+    let complimentaryGift: string | undefined;
+    if (promoCode) {
+      const promoCheck = serverStore.validatePromoCode(promoCode, authoritativeSubtotal);
+      if (promoCheck.valid) {
+        discountAmount = promoCheck.discountAmount || 0;
+        complimentaryGift = promoCheck.complimentaryGift;
+      }
+    }
+
+    const authoritativeVat = 0;
+    const authoritativeTotal = Math.max(0, authoritativeSubtotal - discountAmount + authoritativeVat);
 
     return {
       valid: errors.length === 0,
       errors,
       authoritativeSubtotal,
+      discountAmount,
+      complimentaryGift,
       authoritativeVat,
       authoritativeTotal,
       items: validatedItems,
     };
   },
 
-  // Webhook Idempotency Tracking
-  hasProcessedWebhook: (eventId: string) => {
-    return store.processedWebhookEvents.has(eventId);
+  hasProcessedWebhook: (eventId: string): boolean => {
+    ensureSeeded();
+    const db = getSqliteDb();
+    if (db) {
+      return Boolean(db.prepare("SELECT event_id FROM webhook_events WHERE event_id = ?").get(eventId));
+    }
+    return memStore.processedWebhookEvents.has(eventId);
   },
 
   recordWebhookEvent: (eventId: string) => {
-    store.processedWebhookEvents.add(eventId);
+    ensureSeeded();
+    const db = getSqliteDb();
+    if (db) {
+      db.prepare("INSERT OR IGNORE INTO webhook_events (event_id, processed_at) VALUES (?, ?)").run(eventId, new Date().toISOString());
+      return;
+    }
+    memStore.processedWebhookEvents.add(eventId);
   },
 };

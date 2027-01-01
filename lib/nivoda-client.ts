@@ -176,9 +176,10 @@ function normalizeShape(raw?: string | null): string {
   return raw.charAt(0).toUpperCase() + raw.slice(1).toLowerCase();
 }
 
-function normalizeGrade(raw?: string | null): "Excellent" | "Very Good" | "Good" {
+function normalizeGrade(raw?: string | null): "Ideal" | "Excellent" | "Very Good" | "Good" {
   const v = (raw || "").toUpperCase();
-  if (v === "EX" || v === "ID" || v === "IDEAL" || v === "EXCELLENT") return "Excellent";
+  if (v === "ID" || v === "IDEAL") return "Ideal";
+  if (v === "EX" || v === "EXCELLENT") return "Excellent";
   if (v === "VG" || v === "VERY GOOD") return "Very Good";
   return "Good";
 }
@@ -253,6 +254,9 @@ function mapNivodaItemToDiamond(
   const ratio = length && width && width > 0 ? Number((length / width).toFixed(2)) : undefined;
 
   const videoUrl = d.v360?.url || d.video || null;
+  const proxiedImage = d.image
+    ? `/api/diamonds/image?url=${encodeURIComponent(d.image)}`
+    : null;
 
   return {
     id: `NIV-${d.id}`,
@@ -266,8 +270,8 @@ function mapNivodaItemToDiamond(
     certificate: normalizeLab(cert.lab),
     reportNumber: cert.certNumber || undefined,
     price: computeRetailGbp(item.price || 150000, usdToGbp, markupPercent),
-    polish: normalizeGrade(cert.polish),
-    symmetry: normalizeGrade(cert.symmetry),
+    polish: normalizeGrade(cert.polish) === "Ideal" ? "Excellent" : (normalizeGrade(cert.polish) as "Excellent" | "Very Good" | "Good"),
+    symmetry: normalizeGrade(cert.symmetry) === "Ideal" ? "Excellent" : (normalizeGrade(cert.symmetry) as "Excellent" | "Very Good" | "Good"),
     fluorescence: normalizeFluorescence(cert.floInt),
     depth: cert.depthPercentage ? Number(cert.depthPercentage) : undefined,
     table: cert.table ? Number(cert.table) : undefined,
@@ -277,7 +281,7 @@ function mapNivodaItemToDiamond(
     girdle: cert.girdle || "Medium",
     status: d.availability === "AVAILABLE" ? "available" : "reserved",
     availability: d.availability || "AVAILABLE",
-    image: d.image || null,
+    image: proxiedImage,
     video: videoUrl,
     certificateUrl: cert.pdfUrl || null,
     source: "nivoda",
@@ -307,6 +311,45 @@ function buildFilterBlock(params: NivodaQueryParams, usdToGbp: number, markupPer
     parts.push(`dollar_value: { from: ${fromCents}, to: ${toCents} }`);
   }
 
+  // Default to gem-grade colours (D-J) and eye-clean clarities (FL-SI2) so junk industrial stones never appear
+  const validColours = ["D", "E", "F", "G", "H", "I", "J"];
+  if (params.colour && params.colour.toLowerCase() !== "all") {
+    const requested = params.colour
+      .split(",")
+      .map((c) => c.trim().toUpperCase())
+      .filter((c) => validColours.includes(c));
+    if (requested.length > 0) parts.push(`color: [${requested.join(", ")}]`);
+    else parts.push(`color: [${validColours.join(", ")}]`);
+  } else {
+    parts.push(`color: [${validColours.join(", ")}]`);
+  }
+
+  const validClarities = ["FL", "IF", "VVS1", "VVS2", "VS1", "VS2", "SI1", "SI2"];
+  if (params.clarity && params.clarity.toLowerCase() !== "all") {
+    const requested = params.clarity
+      .split(",")
+      .map((c) => c.trim().toUpperCase())
+      .filter((c) => validClarities.includes(c));
+    if (requested.length > 0) parts.push(`clarity: [${requested.join(", ")}]`);
+    else parts.push(`clarity: [${validClarities.join(", ")}]`);
+  } else {
+    parts.push(`clarity: [${validClarities.join(", ")}]`);
+  }
+
+  if (params.cut && params.cut.toLowerCase() !== "all") {
+    const cutMap: Record<string, string> = {
+      ideal: "ID",
+      excellent: "EX",
+      "very good": "VG",
+      good: "GD",
+    };
+    const requested = params.cut
+      .split(",")
+      .map((c) => cutMap[c.trim().toLowerCase()])
+      .filter(Boolean);
+    if (requested.length > 0) parts.push(`cut: [${requested.join(", ")}]`);
+  }
+
   if (params.lab && params.lab.toLowerCase() !== "all") {
     const labUpper = params.lab.toUpperCase();
     if (labUpper === "GIA" || labUpper === "IGI") {
@@ -316,7 +359,8 @@ function buildFilterBlock(params: NivodaQueryParams, usdToGbp: number, markupPer
     parts.push(`certificate_lab: [GIA, IGI]`);
   }
 
-  if (params.hasImage) {
+  // Always request photographed diamonds by default so cards show real Nivoda imagery
+  if (params.hasImage !== false) {
     parts.push(`has_image: true`);
   }
 

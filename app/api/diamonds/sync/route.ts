@@ -29,8 +29,8 @@ export async function POST(request: Request) {
     } else {
       try {
         const [naturalRes, labRes] = await Promise.all([
-          fetchNivodaDiamonds({ type: "Natural", limit: 25, sort: "price-asc" }),
-          fetchNivodaDiamonds({ type: "Lab-grown", limit: 25, sort: "price-asc" }),
+          fetchNivodaDiamonds({ type: "Natural", limit: 50, sort: "price-asc", hasImage: true }),
+          fetchNivodaDiamonds({ type: "Lab-grown", limit: 50, sort: "price-asc", hasImage: true }),
         ]);
         importedDiamonds = [...naturalRes.diamonds, ...labRes.diamonds];
         environment = naturalRes.environment;

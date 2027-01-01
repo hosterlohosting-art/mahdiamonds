@@ -3,7 +3,7 @@ import { serverStore } from "@/lib/server-store";
 
 export async function POST(request: Request) {
   try {
-    const body: any = await request.json();
+    const body = (await request.json()) as { items?: unknown[]; promoCode?: string };
     const items = body?.items || [];
 
     if (!Array.isArray(items) || items.length === 0) {
@@ -13,7 +13,10 @@ export async function POST(request: Request) {
       );
     }
 
-    const result = serverStore.revalidateSelection(items);
+    const result = serverStore.revalidateSelection(
+      items as Parameters<typeof serverStore.revalidateSelection>[0],
+      body.promoCode
+    );
 
     if (!result.valid) {
       return NextResponse.json(
@@ -30,14 +33,20 @@ export async function POST(request: Request) {
     return NextResponse.json({
       valid: true,
       authoritativeSubtotal: result.authoritativeSubtotal,
+      discountAmount: result.discountAmount,
+      complimentaryGift: result.complimentaryGift,
       authoritativeVat: result.authoritativeVat,
       authoritativeTotal: result.authoritativeTotal,
       items: result.items,
       revalidatedAt: new Date().toISOString(),
     });
-  } catch (err: any) {
+  } catch (err: unknown) {
     return NextResponse.json(
-      { error: "Revalidation service encountered an error.", details: err.message, valid: false },
+      {
+        error: "Revalidation service encountered an error.",
+        details: err instanceof Error ? err.message : String(err),
+        valid: false,
+      },
       { status: 500 }
     );
   }
@@ -47,6 +56,7 @@ export async function GET() {
   return NextResponse.json({
     endpoint: "/api/checkout/revalidate",
     methods: ["POST"],
-    description: "Revalidates cart items, verifies diamond availability against live inventory, and calculates authoritative server-side pricing.",
+    description:
+      "Revalidates cart items, band/hidden-diamond surcharges, promo codes, and diamond availability against persistent SQLite inventory.",
   });
 }
