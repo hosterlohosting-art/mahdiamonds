@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import { Newsreader, Plus_Jakarta_Sans } from "next/font/google";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
 import { DemoStoreProvider } from "@/components/demo-store-provider";
@@ -8,19 +7,6 @@ import { MaisonStructuredData } from "@/components/json-ld";
 import { MaisonPreviewGate } from "@/components/maison-preview-gate";
 import "./globals.css";
 import "./queensmith-mah.css";
-
-const display = Newsreader({
-  subsets: ["latin"],
-  variable: "--font-display",
-  weight: ["400", "500", "600"],
-  style: ["normal", "italic"],
-});
-
-const sans = Plus_Jakarta_Sans({
-  subsets: ["latin"],
-  variable: "--font-sans",
-  weight: ["300", "400", "500", "600"],
-});
 
 export const metadata: Metadata = {
   metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL || "https://mahdiamonds.co.uk"),
@@ -182,7 +168,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
           }}
         />
       </head>
-      <body className={[display.variable, sans.variable].join(" ")} suppressHydrationWarning>
+      <body suppressHydrationWarning>
         <MaisonStructuredData />
         <MaisonPreviewGate>
           <DemoStoreProvider>
