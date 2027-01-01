@@ -488,12 +488,10 @@ export async function fetchNivodaDiamondById(id: string): Promise<Diamond | null
       as: {
         get_diamond_by_id?: {
           id: string;
-          price?: number;
-          availability?: string | null;
-          image?: string | null;
-          video?: string | null;
-          v360?: { url?: string | null } | null;
-          certificate?: RawNivodaItem["diamond"]["certificate"] & { labgrown?: boolean };
+          price: number;
+          diamond: RawNivodaItem["diamond"] & {
+            certificate?: RawNivodaItem["diamond"]["certificate"] & { labgrown?: boolean };
+          };
         } | null;
       };
     }>(cfg.apiUrl, (token) => ({
@@ -501,50 +499,51 @@ export async function fetchNivodaDiamondById(id: string): Promise<Diamond | null
         as(token: "${token}") {
           get_diamond_by_id(diamond_id: "${cleanId}") {
             id
-            availability
-            image
-            video
-            v360 { url }
-            certificate {
-              lab
-              certNumber
-              shape
-              carats
-              color
-              clarity
-              cut
-              polish
-              symmetry
-              floInt
-              depthPercentage
-              table
-              length
-              width
-              depth
-              girdle
-              culetSize
-              pdfUrl
-              labgrown
+            price
+            diamond {
+              id
+              availability
+              image
+              video
+              v360 { url }
+              certificate {
+                lab
+                certNumber
+                shape
+                carats
+                color
+                clarity
+                cut
+                polish
+                symmetry
+                floInt
+                depthPercentage
+                table
+                length
+                width
+                depth
+                girdle
+                culetSize
+                pdfUrl
+                labgrown
+              }
             }
           }
         }
       }`,
     }));
 
-    const d = data?.as?.get_diamond_by_id;
-    if (!d) return null;
+    const item = data?.as?.get_diamond_by_id;
+    if (!item?.diamond) return null;
 
     return mapNivodaItemToDiamond(
-      {
-        id: `DIAMOND/${d.id}`,
-        price: d.price || 220000,
-        diamond: d,
-      },
-      Boolean(d.certificate?.labgrown),
+      item,
+      Boolean(item.diamond.certificate?.labgrown),
       cfg.usdToGbp,
       cfg.markupPercent
     );
-  } catch {
+  } catch (err) {
+    console.warn("Nivoda get_diamond_by_id error:", err);
     return null;
   }
 }

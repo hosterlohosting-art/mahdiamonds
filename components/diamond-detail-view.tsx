@@ -47,22 +47,32 @@ export function DiamondDetailView({ diamondId, page, query }: DiamondDetailViewP
   const [liveDiamond, setLiveDiamond] = useState<Diamond | null>(null);
   const [isLoadingLive, setIsLoadingLive] = useState<boolean>(Boolean(diamondId?.startsWith("NIV-")));
 
+  const [loadError, setLoadError] = useState<string | null>(null);
+
   useEffect(() => {
     if (!diamondId || !diamondId.startsWith("NIV-")) {
       setLiveDiamond(null);
+      setLoadError(null);
       setIsLoadingLive(false);
       return;
     }
     let cancelled = false;
     setIsLoadingLive(true);
+    setLoadError(null);
     fetch(`/api/diamonds/${encodeURIComponent(diamondId)}`)
       .then((res) => (res.ok ? (res.json() as Promise<{ diamond?: Diamond }>) : null))
       .then((data) => {
-        if (!cancelled && data?.diamond) {
-          setLiveDiamond(data.diamond);
+        if (!cancelled) {
+          if (data?.diamond) {
+            setLiveDiamond(data.diamond);
+          } else {
+            setLoadError("This live Nivoda diamond is no longer available.");
+          }
         }
       })
-      .catch(() => {})
+      .catch(() => {
+        if (!cancelled) setLoadError("Unable to load live diamond details right now.");
+      })
       .finally(() => {
         if (!cancelled) setIsLoadingLive(false);
       });
@@ -171,6 +181,31 @@ export function DiamondDetailView({ diamondId, page, query }: DiamondDetailViewP
   const handleMouseUp = () => {
     isDragging.current = false;
   };
+
+  if (isLoadingLive) {
+    return (
+      <main id="main-content" style={{ minHeight: "65vh", display: "grid", placeItems: "center", padding: "60px 24px", background: "#ffffff" }}>
+        <div style={{ textAlign: "center" }}>
+          <p className="qs-eyebrow">Loading Live Nivoda Diamond</p>
+          <h1 className="qs-title-md">Fetching live certification &amp; imagery...</h1>
+        </div>
+      </main>
+    );
+  }
+
+  if (loadError) {
+    return (
+      <main id="main-content" style={{ minHeight: "65vh", display: "grid", placeItems: "center", padding: "60px 24px", background: "#ffffff" }}>
+        <div style={{ textAlign: "center", maxWidth: 460 }}>
+          <p className="qs-eyebrow">Live Inventory Notice</p>
+          <h1 className="qs-title-md" style={{ marginBottom: 12 }}>{loadError}</h1>
+          <Link href="/diamonds/search" className="qs-btn qs-btn-midnight qs-btn-sm">
+            Back to Live Diamond Search
+          </Link>
+        </div>
+      </main>
+    );
+  }
 
   return (
     <main id="main-content" className="diamond-detail-page-11c">

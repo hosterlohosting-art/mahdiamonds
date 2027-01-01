@@ -90,15 +90,35 @@ export function EngagementRingsCompleteReviewView({
 
   const [isChangingSize, setIsChangingSize] = useState<boolean>(false);
 
-  // 2. Resolve Active Diamond
+  // 2. Resolve Active Diamond (fetches live Nivoda stone when ID starts with NIV-)
   const diamondId =
     typeof query?.diamondId === "string"
       ? query.diamondId
-      : store.ring.diamondId || "D-05D";
+      : store.ring.diamondId || "D-001";
+
+  const [liveReviewDiamond, setLiveReviewDiamond] = useState<Diamond | null>(null);
+
+  useEffect(() => {
+    if (!diamondId.startsWith("NIV-")) {
+      setLiveReviewDiamond(null);
+      return;
+    }
+    let cancelled = false;
+    fetch(`/api/diamonds/${encodeURIComponent(diamondId)}`)
+      .then((res) => (res.ok ? (res.json() as Promise<{ diamond?: Diamond }>) : null))
+      .then((data) => {
+        if (!cancelled && data?.diamond) setLiveReviewDiamond(data.diamond);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [diamondId]);
 
   const diamond = useMemo(() => {
-    return diamonds.find((d) => d.id === diamondId) || diamonds.find((d) => d.id === "D-05D") || getDiamond("D-001");
-  }, [diamondId]);
+    if (liveReviewDiamond) return liveReviewDiamond;
+    return diamonds.find((d) => d.id === diamondId) || getDiamond("D-001");
+  }, [liveReviewDiamond, diamondId]);
 
   // Surcharges & Calculations
   const bandSurcharge = selectedBand.includes("Pavé") ? 350 : store.ring.bandSurcharge || 0;
