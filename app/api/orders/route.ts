@@ -1,17 +1,18 @@
 import { NextResponse } from "next/server";
 import { serverStore, type Order } from "@/lib/server-store";
+import { tursoRepo } from "@/lib/turso-repo";
 
 export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
   const id = searchParams.get("id") || searchParams.get("orderNumber");
+  const orders = tursoRepo.enabled() ? await tursoRepo.getOrders() : serverStore.getOrders();
   if (id) {
-    const order = serverStore.getOrderById(id);
+    const order = orders.find((o) => o.id === id || o.orderNumber === id);
     if (!order) {
       return NextResponse.json({ error: "Order not found" }, { status: 404 });
     }
     return NextResponse.json(order);
   }
-  const orders = serverStore.getOrders();
   return NextResponse.json(orders);
 }
 
@@ -62,6 +63,9 @@ export async function POST(request: Request) {
       total,
       items,
     });
+    if (tursoRepo.enabled()) {
+      await tursoRepo.saveOrder(order);
+    }
 
     return NextResponse.json(
       {
@@ -85,7 +89,9 @@ export async function PATCH(request: Request) {
     if (!body.id || !body.status) {
       return NextResponse.json({ error: "Order ID and new status are required." }, { status: 400 });
     }
-    const updated = serverStore.updateOrderStatus(body.id, body.status);
+    const updated = tursoRepo.enabled()
+      ? await tursoRepo.updateOrderStatus(body.id, body.status)
+      : serverStore.updateOrderStatus(body.id, body.status);
     if (!updated) {
       return NextResponse.json({ error: "Order not found." }, { status: 404 });
     }

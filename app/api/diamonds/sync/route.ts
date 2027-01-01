@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { serverStore } from "@/lib/server-store";
 import { diamonds as defaultDiamonds, type Diamond } from "@/lib/demo-data";
 import { fetchNivodaDiamonds, getNivodaStatus } from "@/lib/nivoda-client";
+import { tursoRepo } from "@/lib/turso-repo";
 
 export async function POST(request: Request) {
   try {
@@ -49,6 +50,9 @@ export async function POST(request: Request) {
     }
 
     serverStore.syncDiamonds(importedDiamonds);
+    if (tursoRepo.enabled()) {
+      await tursoRepo.syncDiamonds(importedDiamonds);
+    }
 
     const naturalCount = importedDiamonds.filter((d) => d.type === "Natural").length;
     const labCount = importedDiamonds.filter((d) => d.type === "Lab-grown").length;

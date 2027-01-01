@@ -1,8 +1,11 @@
 import { NextResponse } from "next/server";
 import { serverStore } from "@/lib/server-store";
+import { tursoRepo } from "@/lib/turso-repo";
 
 export async function GET() {
-  const enquiries = serverStore.getEnquiries();
+  const enquiries = tursoRepo.enabled()
+    ? await tursoRepo.getEnquiries()
+    : serverStore.getEnquiries();
   return NextResponse.json({ success: true, enquiries });
 }
 
@@ -44,6 +47,9 @@ export async function POST(request: Request) {
       interest,
       message,
     });
+    if (tursoRepo.enabled()) {
+      await tursoRepo.saveEnquiry(newEnquiry);
+    }
 
     return NextResponse.json(
       {

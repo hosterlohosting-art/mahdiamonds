@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { serverStore, type SalonLocation, type ServiceCategory } from "@/lib/server-store";
+import { tursoRepo } from "@/lib/turso-repo";
 
 const SALON_DETAILS: Record<SalonLocation, { name: string; address: string; isOnline: boolean }> = {
   mayfair: {
@@ -26,7 +27,8 @@ export async function GET(request: Request) {
   const salon = searchParams.get("salon") || undefined;
 
   if (id) {
-    const appointment = serverStore.getAppointmentById(id);
+    const all = tursoRepo.enabled() ? await tursoRepo.getAppointments() : serverStore.getAppointments();
+    const appointment = all.find((a) => a.id === id);
     if (!appointment) {
       return NextResponse.json({ error: "Appointment not found" }, { status: 404 });
     }
@@ -34,11 +36,14 @@ export async function GET(request: Request) {
   }
 
   if (date) {
-    const availableSlots = serverStore.getAvailableSlots(date, undefined, salon);
-    const bookedAppointments = serverStore.getAppointments(date);
+    const bookedAppointments = tursoRepo.enabled()
+      ? await tursoRepo.getAppointments(date)
+      : serverStore.getAppointments(date);
     const bookedSlots = bookedAppointments
       .filter((a) => !salon || !a.salon || a.salon === salon)
       .map((a) => a.timeSlot);
+    const baseSlots = ["10:00", "11:00", "12:00", "13:00", "14:00", "15:00", "16:00", "17:00"];
+    const availableSlots = baseSlots.filter((slot) => !bookedSlots.includes(slot));
 
     return NextResponse.json({
       date,
@@ -49,7 +54,9 @@ export async function GET(request: Request) {
     });
   }
 
-  const appointments = serverStore.getAppointments();
+  const appointments = tursoRepo.enabled()
+    ? await tursoRepo.getAppointments()
+    : serverStore.getAppointments();
   return NextResponse.json(appointments);
 }
 
@@ -116,6 +123,9 @@ export async function POST(request: Request) {
       ringSize,
       notes: notes.trim(),
     });
+    if (tursoRepo.enabled()) {
+      await tursoRepo.saveAppointment(appointment);
+    }
 
     return NextResponse.json(
       {

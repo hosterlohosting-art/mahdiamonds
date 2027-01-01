@@ -1,24 +1,27 @@
 import { NextResponse } from "next/server";
 import { serverStore } from "@/lib/server-store";
+import { tursoRepo } from "@/lib/turso-repo";
 
 export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
   const email = searchParams.get("email") || undefined;
   const shareId = searchParams.get("shareId");
+  const all = tursoRepo.enabled()
+    ? await tursoRepo.getVaultItems(email)
+    : serverStore.getVaultItems(email);
 
   if (shareId) {
-    const item = serverStore.getVaultItemByShareId(shareId);
+    const item = all.find((v) => v.shareId === shareId);
     if (!item) {
       return NextResponse.json({ error: "Saved configuration not found" }, { status: 404 });
     }
     return NextResponse.json(item);
   }
 
-  const items = serverStore.getVaultItems(email);
   return NextResponse.json({
-    total: items.length,
-    items,
-    vault: items,
+    total: all.length,
+    items: all,
+    vault: all,
   });
 }
 
@@ -53,6 +56,9 @@ export async function POST(request: Request) {
       totalPrice,
       notes,
     });
+    if (tursoRepo.enabled()) {
+      await tursoRepo.saveVaultItem(item);
+    }
 
     return NextResponse.json(
       {
@@ -77,6 +83,10 @@ export async function DELETE(request: Request) {
   if (!id) {
     return NextResponse.json({ error: "Item ID required" }, { status: 400 });
   }
-  serverStore.removeVaultItem(id);
+  if (tursoRepo.enabled()) {
+    await tursoRepo.deleteVaultItem(id);
+  } else {
+    serverStore.removeVaultItem(id);
+  }
   return NextResponse.json({ success: true });
 }
